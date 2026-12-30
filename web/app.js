@@ -453,6 +453,21 @@ function ticketRow(t) {
     pill(t.state),
   );
 }
+function syncNote(source) {
+  return Object.keys(data.sync)
+    .filter((key) => key.split(":")[0] === source)
+    .map((key) => {
+      const name = key.includes(":")
+        ? "@" + key.split(":")[1]
+        : source === "github"
+          ? "GitHub"
+          : "Plane";
+      if (data.loading.includes(key)) return "Syncing " + name + "…";
+      return data.sync[key].error ? "Sync failed for " + name + ". Check Connections." : "";
+    })
+    .filter(Boolean)
+    .join(" ");
+}
 function home() {
   const prs = prList.filter(activePR);
   return (
@@ -464,14 +479,15 @@ function home() {
       prs
         .slice(0, 5)
         .map((p) => prRow(p))
-        .join("") || empty("No open pull requests in the latest sync."),
+        .join("") || empty(syncNote("github") || "No open pull requests in the latest sync."),
       more("engineering:Active"),
     ) +
     '</div><div class="stack">' +
     attention(true) +
     card(
       "Plane tickets",
-      (data.plane || []).slice(0, 3).map(ticketRow).join("") || empty("No tickets synced."),
+      (data.plane || []).slice(0, 3).map(ticketRow).join("") ||
+        empty(syncNote("plane") || "No tickets synced."),
       more("engineering:Plane"),
     ) +
     chart(true) +
@@ -643,7 +659,7 @@ function engineering() {
             : "https://app.plane.so/",
           "Open Plane " + icon("arrow-up-right"),
         ),
-        "No Plane tickets synced.",
+        syncNote("plane") || "No Plane tickets synced.",
       )
     );
   if (filter === "Verification")
@@ -664,6 +680,7 @@ function engineering() {
       )
     );
   const ps = filter === "Active" ? prList.filter(activePR) : prList;
+  const note = syncNote("github");
   return (
     bar +
     browse(
@@ -679,8 +696,8 @@ function engineering() {
         CI: (p) => label(p.ci || "No checks"),
       },
       "Profile + repo",
-      "",
-      "No pull requests in this view.",
+      note && ps.length ? '<span class="muted" role="status">' + esc(note) + "</span>" : "",
+      note || "No pull requests in this view.",
     )
   );
 }
