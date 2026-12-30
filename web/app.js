@@ -1145,11 +1145,18 @@ function search() {
   show(
     "Search workspace",
     pad(
-      '<input aria-label="Search workspace" placeholder="Search projects, tickets, decisions and runs…" id="query">',
-    ) + '<div id="result"></div>',
+      '<input id="query" role="combobox" aria-label="Search workspace" aria-expanded="true" aria-controls="result" aria-autocomplete="list" autocomplete="off" placeholder="Search actions, projects, PRs and tickets…">',
+    ) +
+      '<div id="result" role="listbox" aria-label="Workspace results"></div>' +
+      '<div class="key-hints"><kbd>↑</kbd><kbd>↓</kbd> Move <kbd>Enter</kbd> Open <kbd>Esc</kbd> Close</div>',
   );
   const list = [
-    ["new:", "Quick add", "Workspace"],
+    ["new:", "Quick add", "Action"],
+    ["chat", "Ask Lia", "Action"],
+    ["open-file", "Open file", "Action"],
+    ["go:engineering:Plane", "Plane tickets", "Engineering"],
+    ["go:report:Artifacts", "Artifacts", "Demo Studio"],
+    ["go:report:Agent results", "Agent results", "Demo Studio"],
     ...Object.entries(pages).map(([p, [n]]) => ["go:" + p, n, "Workspace"]),
     ...groups.flatMap(([n, ts], i) => ts.map((t) => ["group:" + i, t.title, n])),
     ...data.submissions.map((r) => ["submission:" + r.id, r.summary, r.agent, r]),
@@ -1161,15 +1168,43 @@ function search() {
     ...(data.research?.decisions || []).map((x, i) => ["decision:" + i, x.decision, x.phase, x]),
     ...(data.research?.runs || []).map((x, i) => ["run:" + i, x.title, x.model]),
   ];
-  const input = $("#query");
+  const input = $("#query"), results = $("#result");
+  const index = list.map(([act, title, detail, extra]) => ({
+    act, title, detail,
+    text: JSON.stringify([title, detail, extra]).toLowerCase(),
+  }));
+  function select(option) {
+    results.querySelector('[aria-selected="true"]')?.setAttribute("aria-selected", "false");
+    if (!option) return input.removeAttribute("aria-activedescendant");
+    option.setAttribute("aria-selected", "true");
+    input.setAttribute("aria-activedescendant", option.id);
+    option.scrollIntoView({ block: "nearest" });
+  }
   input.oninput = () => {
-    $("#result").innerHTML =
-      list
-        .filter((x) => JSON.stringify(x).toLowerCase().includes(input.value.trim().toLowerCase()))
-        .slice(0, 40)
-        .map(([act, t, s]) => row(act, "", t, s))
-        .join("") || empty("No matches.");
+    const terms = input.value.trim().toLowerCase().split(/\s+/);
+    const matches = index.filter((x) => terms.every((term) => x.text.includes(term))).slice(0, 40);
+    results.innerHTML = matches.map(({ act, title, detail }, i) =>
+      `<div id="match-${i}" class="row" role="option" aria-selected="false" data-act="${esc(act)}">
+        <div class="main"><strong class="ell">${esc(title)}</strong><small class="ell">${esc(detail)}</small></div>
+        ${icon("chevron-right", "end")}</div>`,
+    ).join("") || '<div class="pad" role="status">No matches.</div>';
+    results.scrollTop = 0;
+    select(results.querySelector('[role="option"]'));
   };
+  input.onkeydown = (e) => {
+    if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const current = results.querySelector('[aria-selected="true"]');
+    if (!current || !["ArrowDown", "ArrowUp", "Enter"].includes(e.key)) return;
+    e.preventDefault();
+    if (e.key === "ArrowDown") select(current.nextElementSibling || results.firstElementChild);
+    if (e.key === "ArrowUp") select(current.previousElementSibling || results.lastElementChild);
+    if (e.key === "Enter" && !e.repeat) current.click();
+  };
+  results.onpointermove = (e) => {
+    const option = e.target.closest('[role="option"]');
+    if (option && option.getAttribute("aria-selected") !== "true") select(option);
+  };
+  results.onmousedown = (e) => e.preventDefault();
   input.oninput();
   input.focus();
 }
@@ -1260,6 +1295,7 @@ async function handle(act) {
     x = data.items.find((x) => x.id === +b);
   switch (a) {
     case "chat":
+      if ($("#query")) modal.close();
       openChat();
       break;
     case "submission":
@@ -1283,6 +1319,7 @@ async function handle(act) {
       break;
     }
     case "open-file":
+      modal.close();
       picker.click();
       break;
     case "menu":

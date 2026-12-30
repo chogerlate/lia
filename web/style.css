@@ -720,8 +720,48 @@ details p {
   margin: 8px 0;
 }
 #result {
-  max-height: 55vh;
+  max-height: min(50dvh, 440px);
   overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 8px 8px;
+}
+#result .row {
+  cursor: pointer;
+  border: 0;
+  border-radius: 6px;
+  padding: 8px 12px;
+  min-height: 50px;
+}
+#result [aria-selected="true"] {
+  background: #30313c;
+  color: white;
+}
+#result [aria-selected="true"] svg {
+  color: var(--blue);
+}
+kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 21px;
+  height: 21px;
+  padding: 0 5px;
+  background: #ffffff08;
+  border: 1px solid #ffffff20;
+  border-radius: 4px;
+  font: 500 11px Inter, sans-serif;
+  color: #cacbd2;
+}
+.key-hints {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border-top: 1px solid var(--line);
+  padding: 10px 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.key-hints kbd:nth-child(n+3) {
+  margin-left: 8px;
 }
 code {
   background: #1d1e22;
