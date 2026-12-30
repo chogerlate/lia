@@ -199,9 +199,9 @@ $("#new-chat").onclick = () => {
 };
 sendButton.onclick = sendChat;
 inputChat.onkeydown = (e) => {
-  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+  if (e.key === "Enter" && !e.shiftKey && !e.altKey && !e.isComposing) {
     e.preventDefault();
-    sendChat();
+    if (!e.repeat) sendChat();
   }
 };
 showConversation();

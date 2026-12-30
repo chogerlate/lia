@@ -57,6 +57,7 @@ const kinds = {
   expense: ["Expense", "expense"],
 };
 const modal = $("#modal");
+const modifier = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
 let data,
   page = "home",
   filter = "",
@@ -240,7 +241,7 @@ function navigation() {
       ${["engineering", "research", "decision", "report", "expense"].map(nav).join("")}
       ${shortcuts ? '<div class="navtitle">Shortcuts</div>' + shortcuts : ""}
     </nav>
-    <div class="rail-footer">${nav("settings")}</div>`;
+    <div class="rail-footer flex">${nav("settings")}${action("keys", icon("circle-help"), "icon", "Keyboard shortcuts (?)")}</div>`;
   $("#rail .selected")?.setAttribute("aria-current", "page");
   $("#bar").innerHTML =
     action("menu", icon("panel-left"), "icon", "Toggle navigation") +
@@ -249,7 +250,7 @@ function navigation() {
     '<span class="ell">' + pages[page][0] + '</span>' +
     '<div class="tools">' +
     askButton() +
-    action("search", icon("search"), "icon", "Search workspace (Ctrl K)") +
+    action("search", icon("search"), "icon", `Search workspace (${modifier} K)`) +
     action("refresh", icon("refresh-cw"), "icon wide", "Refresh sources") +
     action(
       "go:attention",
@@ -1153,6 +1154,7 @@ function search() {
   const list = [
     ["new:", "Quick add", "Action"],
     ["chat", "Ask Lia", "Action"],
+    ["keys", "Keyboard shortcuts", "Help"],
     ["open-file", "Open file", "Action"],
     ["go:engineering:Plane", "Plane tickets", "Engineering"],
     ["go:report:Artifacts", "Artifacts", "Demo Studio"],
@@ -1173,12 +1175,12 @@ function search() {
     act, title, detail,
     text: JSON.stringify([title, detail, extra]).toLowerCase(),
   }));
-  function select(option) {
+  function select(option, scroll = true) {
     results.querySelector('[aria-selected="true"]')?.setAttribute("aria-selected", "false");
     if (!option) return input.removeAttribute("aria-activedescendant");
     option.setAttribute("aria-selected", "true");
     input.setAttribute("aria-activedescendant", option.id);
-    option.scrollIntoView({ block: "nearest" });
+    if (scroll) option.scrollIntoView({ block: "nearest" });
   }
   input.oninput = () => {
     const terms = input.value.trim().toLowerCase().split(/\s+/);
@@ -1202,7 +1204,7 @@ function search() {
   };
   results.onpointermove = (e) => {
     const option = e.target.closest('[role="option"]');
-    if (option && option.getAttribute("aria-selected") !== "true") select(option);
+    if (option && option.getAttribute("aria-selected") !== "true") select(option, false);
   };
   results.onmousedown = (e) => e.preventDefault();
   input.oninput();
@@ -1325,6 +1327,7 @@ async function handle(act) {
     case "menu":
       document.body.classList.toggle(innerWidth <= 1000 ? "open" : "compact");
       navigation();
+      $(".open #rail .mobile, #bar [data-act=menu]").focus({ preventScroll: true });
       break;
     case "go":
       go(b, c);
@@ -1337,6 +1340,7 @@ async function handle(act) {
     case "filter":
       filter = b;
       render();
+      $(".tags .on")?.focus({ preventScroll: true });
       break;
     case "close":
       modal.close();
@@ -1344,6 +1348,9 @@ async function handle(act) {
     case "refresh":
       warn("Refreshing sources…");
       await sync(true);
+      break;
+    case "keys":
+      showShortcuts();
       break;
     case "search":
       search();
@@ -1532,15 +1539,111 @@ document.addEventListener("click", (e) => {
   }
   if (el) handle(el.dataset.act).catch(warn);
 });
+function showShortcuts() {
+  const section = (title, bindings) =>
+    `<section class="bindings"><h3>${title}</h3>` +
+    bindings.map(([name, ...keys]) =>
+      `<div class="flex"><span>${name}</span>${keys.map((key) => `<kbd>${key}</kbd>`).join("")}</div>`,
+    ).join("") + "</section>";
+  show(
+    "Keyboard shortcuts",
+    section("Workspace", [
+      ["Search and run actions", modifier, "K"],
+      ["Filter this list", "/"],
+      ["Ask Lia", "A"],
+      ["Quick add", "C"],
+      ["Toggle navigation", "["],
+      ["Show shortcuts", "?"],
+    ]) +
+    section("Review", [
+      ["Next / previous row", "J", "K"],
+      ["Open selection", "Enter"],
+      ["Switch tabs or files", "←", "→"],
+      ["Clear filter or close", "Esc"],
+    ]) +
+    section("Writing", [
+      ["Save form", modifier, "Enter"],
+      ["Send message", "Enter"],
+      ["New line in chat", "Shift", "Enter"],
+    ]),
+  );
+}
+
+const rowTarget = "button.row, a.row, .line > summary, .expand";
+function moveRow(direction) {
+  const root = modal.open ? modal : $("#rows") || $("#content");
+  const rows = [...root.querySelectorAll(rowTarget)].filter(
+    (row) => !row.closest(".bucket:not([open])") && row.getClientRects().length,
+  );
+  const current = rows.indexOf(document.activeElement);
+  const start = direction > 0 ? 0 : rows.length - 1;
+  rows[current < 0 ? start : current + direction]?.focus();
+}
+
 document.addEventListener("keydown", (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+  if (!data || e.defaultPrevented || e.isComposing || e.altKey || viewer.open || $("#chat").open) return;
+  const key = e.key.toLowerCase();
+  const target = e.target;
+  if (e.ctrlKey || e.metaKey) {
+    if (e.shiftKey || (e.ctrlKey && e.metaKey)) return;
+    if (key === "k" && (!modal.open || $("#query"))) {
+      e.preventDefault();
+      if (!e.repeat) modal.open ? modal.close() : search();
+    } else if (key === "enter" && modal.open && $("#modal form")) {
+      e.preventDefault();
+      if (!e.repeat) $("#modal form button.primary").click();
+    }
+    return;
+  }
+  if (e.shiftKey && key !== "?") return;
+  if (target.matches(".find input")) {
+    if (key === "escape") {
+      e.preventDefault();
+      if (!target.value) return target.blur();
+      target.value = "";
+      target.dispatchEvent(new Event("input", { bubbles: true }));
+    } else if (key === "arrowdown" || key === "enter") {
+      e.preventDefault();
+      moveRow(1);
+    }
+    return;
+  }
+  if (target.isContentEditable || target.closest("input, textarea, select, video, form")) return;
+  if (!modal.open && document.body.classList.contains("open")) {
+    if (key === "escape" || key === "[") $("#bar [data-act=menu]").click();
+    return;
+  }
+  if (target.matches(".tags button") && (key === "arrowleft" || key === "arrowright")) {
     e.preventDefault();
-    if (!modal.open && !viewer.open && !$("#chat").open) search();
+    const next = key === "arrowright" ? target.nextElementSibling : target.previousElementSibling;
+    next?.click();
+    return;
   }
-  if (e.key === "Escape" && document.body.classList.contains("open")) {
-    document.body.classList.remove("open");
-    navigation();
+  if (key === "j" || key === "k" ||
+      (target.matches(rowTarget) && (key === "arrowup" || key === "arrowdown"))) {
+    e.preventDefault();
+    moveRow(key === "j" || key === "arrowdown" ? 1 : -1);
+    return;
   }
+  if (e.repeat) return;
+  if (key === "a") {
+    e.preventDefault();
+    return $(modal.open ? "#modal .ask" : "#bar .ask")?.click();
+  }
+  if (modal.open) return;
+  if (key === "/") {
+    e.preventDefault();
+    const input = $(".find input");
+    if (!input) return search();
+    input.focus();
+    input.select();
+  }
+  if (key === "c") {
+    e.preventDefault();
+    $("#bar .primary").click();
+  }
+  if (key === "[") $("#bar [data-act=menu]").click();
+  if (key === "?") showShortcuts();
 });
 setInterval(async () => {
   if (document.hidden || !data || modal.open || reportId || !$(".metrics")) return;

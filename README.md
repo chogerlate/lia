@@ -27,7 +27,9 @@ Open a result to check the tests, watch the recording or jump back to the origin
 | Protect your workstation | **Machine Guardian** | Live RAM, swap, disk, GPU and agent memory readings |
 | Track costs | **AI Spending** | Estimated model costs alongside logged cloud and experiment charges |
 
-Press <kbd>Ctrl</kbd> + <kbd>K</kbd> to search across the workspace.
+Press <kbd>?</kbd> for shortcuts or <kbd>Ctrl</kbd> + <kbd>K</kbd> (<kbd>⌘</kbd> + <kbd>K</kbd> on Mac) to find a page, record or action.
+Use <kbd>/</kbd> to filter the current list, <kbd>J</kbd> and <kbd>K</kbd> to move between rows, and <kbd>Enter</kbd> to open one.
+Press <kbd>A</kbd> on a pull request or ticket to ask Lia about it.
 Each tab remembers its filters and grouping until you reset it or reload.
 
 ## Quick start

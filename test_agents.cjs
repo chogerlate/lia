@@ -77,7 +77,7 @@ server.serve_forever()
     await click("draft:1");
     await page.locator("#previews img").waitFor();
     assert.match(await page.locator("textarea[name=evidence]").inputValue(), /12 passed/);
-    await page.locator("form button.primary").click();
+    await page.locator("textarea[name=evidence]").press("Control+Enter");
     await page.locator(".print .screenshot").waitFor();
     await click("go:report");
     await click("filter:Agent results");

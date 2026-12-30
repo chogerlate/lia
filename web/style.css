@@ -719,6 +719,32 @@ details p {
 .print img {
   margin: 8px 0;
 }
+.bindings {
+  padding: 4px 20px 12px;
+}
+.bindings + .bindings {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.bindings h3 {
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+.bindings .flex {
+  min-height: 29px;
+  gap: 4px;
+}
+.bindings span {
+  margin-right: auto;
+}
+.row:focus-visible,
+.line > summary:focus-visible {
+  outline-offset: -2px;
+  outline-width: 2px;
+  background: #838de815;
+  scroll-margin-block: 72px;
+}
 #result {
   max-height: min(50dvh, 440px);
   overflow: auto;
@@ -781,6 +807,9 @@ code {
 @media (min-width: 1001px) {
   body.compact {
     --rail: 76px;
+  }
+  .compact .rail-footer {
+    flex-direction: column;
   }
   .compact aside .name {
     display: none;

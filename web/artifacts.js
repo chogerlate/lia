@@ -163,7 +163,7 @@ function inspectFiles(files, index = 0) {
   back.onclick = () => showFile(--index);
   next.onclick = () => showFile(++index);
   viewer.onkeydown = (e) => {
-    if (e.target.closest("video")) return;
+    if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.target.closest("video")) return;
     if (e.key === "ArrowLeft") back.click();
     if (e.key === "ArrowRight") next.click();
   };
