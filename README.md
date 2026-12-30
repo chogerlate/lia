@@ -207,6 +207,23 @@ GPU readings depend on Linux DRM exposing `gpu_busy_percent`.
 
 </details>
 
+## Code layout
+
+| Area | Where to make changes |
+| --- | --- |
+| Startup, HTTP routes and request checks | `orbit.py` |
+| SQLite records and edit validation | `lia/storage.py` |
+| Source adapters, refresh and cost estimates | `lia/sources.py`, `lia/sync.py`, `lia/usage.py` |
+| Agent submissions | `agents.py` handles CLI arguments and `lia/submissions.py` saves results |
+| Agent connections | `connect_agents.py`, `lia/agent_hooks.py`, `lia/agent_mcp.py` |
+| Chat and file previews | `lia/chat.py`, `lia/chat.md`, `lia/artifacts.py` |
+| Browser components and styles | `web/` |
+| Python and browser tests | `tests/` |
+
+Run checks from the repository root.
+The installed service runs a separate copy of Lia.
+Run `./install.sh` and reload the page to see local changes.
+
 <details>
 <summary><strong>Development checks</strong></summary>
 
