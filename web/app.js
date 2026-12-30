@@ -328,41 +328,78 @@ function guardian() {
 }
 function projectList(short = false) {
   const rows = groups
-    .map(([name, threads], i) => {
-      let x =
-        name !== "Personal workspace" && name !== data.profile.research_name
-          ? ["layers", ""]
-          : name === data.profile.research_name
-            ? ["landmark", "teal"]
-            : ["folder", "orange"];
-      const active = threads.filter((t) => t.status === "running").length;
-      const complete = threads.filter((t) => t.status === "completed").length;
-      const summary = short
-        ? threads[0].title
-        : complete + " of " + threads.length + " latest runs completed · " + ago(threads[0].updated);
-      return row(
-        "group:" + i,
-        tile(...x),
-        name,
-        summary,
-        pill(active ? active + " running" : threads.length + " threads"),
-      );
-    })
-    .concat(items("project").map(record));
+    .map(([name, threads], i) => ({
+      title: name,
+      threads,
+      i,
+      source: "T3",
+      topics: threads.map((t) => t.title).join(" "),
+      status: threads.some((t) => t.status === "running") ? "Running" : "Idle",
+    }))
+    .concat(items("project"));
+  const draw = (project) => {
+    const { title: name, threads, i } = project;
+    if (!threads) return record(project);
+    let x =
+      name !== "Personal workspace" && name !== data.profile.research_name
+        ? ["layers", ""]
+        : name === data.profile.research_name
+          ? ["landmark", "teal"]
+          : ["folder", "orange"];
+    const active = threads.filter((t) => t.status === "running").length;
+    const complete = threads.filter((t) => t.status === "completed").length;
+    const summary = short
+      ? threads[0].title
+      : complete + " of " + threads.length + " latest runs completed · " + ago(threads[0].updated);
+    return row(
+      "group:" + i,
+      tile(...x),
+      name,
+      summary,
+      pill(active ? active + " running" : threads.length + " threads"),
+    );
+  };
+  if (!short)
+    return browse(
+      "Projects",
+      rows,
+      draw,
+      { Source: (x) => x.source || "Local", Status: (x) => x.status },
+      "Source",
+      "",
+      "Add a project to start tracking your work.",
+    );
   return card(
     "Active projects " + count(rows.length),
-    rows.slice(0, short ? 3 : undefined).join("") || empty("Add a project to start tracking your work."),
-    short ? more("projects") : "",
+    rows.slice(0, 3).map(draw).join("") || empty("Add a project to start tracking your work."),
+    more("projects"),
   );
 }
 function attention(short = false) {
+  const draw = ([a, i, c, t, d]) => row(a, tile(i, c), t, d);
+  if (!short)
+    return browse(
+      "Needs attention",
+      alerts,
+      draw,
+      {
+        Area: ([a]) =>
+          a === "go:guard"
+            ? "Machine Guardian"
+            : a === "go:settings"
+              ? "Connections"
+              : a.startsWith("edit:")
+                ? "Workspace"
+                : "Engineering",
+      },
+      "Area",
+      "",
+      "No current alerts.",
+    );
   return card(
     "Needs attention " + count(alerts.length),
-    alerts
-      .slice(0, short ? 3 : undefined)
-      .map(([a, i, c, t, d]) => row(a, tile(i, c), t, d))
-      .join("") || empty("No current alerts."),
-    short ? more("attention") : "",
+    alerts.slice(0, 3).map(draw).join("") || empty("No current alerts."),
+    more("attention"),
     "attention",
   );
 }
@@ -375,7 +412,7 @@ const record = (x) =>
     [x.progress ? x.progress + "%" : null, x.next, x.project, x.dataset, x.agent, x.date, x.notes]
       .filter(Boolean)
       .join(" · "),
-    x.kind === "expense" ? money(Number(x.amount)) : pill(x.status || "Saved"),
+    page === "expense" || x.kind === "expense" ? money(Number(x.amount)) : pill(x.status || "Saved"),
   );
 const activePR = (p) => ["open", "draft"].includes(p.state);
 function prContext(p) {
@@ -389,17 +426,18 @@ function workRow(act, context, title, snippet, meta, status) {
     `<span class="work-head"><span class="context">${esc(context)}</span>${status}</span>
     <strong>${esc(title)}</strong>
     ${snippet ? '<span class="snippet">' + esc(snippet) + "</span>" : ""}
-    <small>${esc(meta)}</small>`,
+    ${meta ? "<small>" + esc(meta) + "</small>" : ""}`,
     "row work",
   );
 }
-function prRow(p) {
+function prRow(p, compact = false) {
+  const info = [p.ticket, label(p.state || "unknown"), ago(p.updated)].filter(Boolean).join(" · ");
   return workRow(
     "pr:" + prList.indexOf(p),
-    prContext(p),
+    compact ? "#" + p.number + " · " + info : prContext(p),
     label(clean(p.title)) || p.title,
     p.preview,
-    [p.ticket, label(p.state || "unknown"), ago(p.updated)].filter(Boolean).join(" · "),
+    compact ? "" : info,
     pill(p.ci ? "CI " + p.ci : "No checks"),
   );
 }
@@ -423,8 +461,11 @@ function home() {
     projectList(true) +
     card(
       "Pull requests " + count(prs.length),
-      prs.slice(0, 5).map(prRow).join("") || empty("No open pull requests in the latest sync."),
-      more("engineering"),
+      prs
+        .slice(0, 5)
+        .map((p) => prRow(p))
+        .join("") || empty("No open pull requests in the latest sync."),
+      more("engineering:Active"),
     ) +
     '</div><div class="stack">' +
     attention(true) +
@@ -437,9 +478,9 @@ function home() {
     "</div></div>"
   );
 }
-function chart(short = false) {
+function chart(short = false, entries = costs) {
   const days = Array.from({ length: 7 }, (_, i) => today(6 - i));
-  const sums = days.map((d) => costs.filter((x) => x.date === d).reduce((s, x) => s + x.amount, 0));
+  const sums = days.map((d) => entries.filter((x) => x.date === d).reduce((s, x) => s + x.amount, 0));
   const max = Math.max(0.01, ...sums);
   return card(
     "AI spending",
@@ -458,6 +499,116 @@ function chart(short = false) {
     short ? more("expense", "Details") : "",
   );
 }
+const listStates = new Map();
+let drawResults;
+
+function browse(
+  title,
+  rows,
+  draw,
+  fields = {},
+  group = "",
+  extra = "",
+  emptyText = "No items yet.",
+  summary = null,
+) {
+  const key = listKey();
+  if (!listStates.has(key))
+    listStates.set(key, { query: "", group, selected: {}, closed: new Set(), expanded: new Set() });
+  const state = listStates.get(key);
+  const names = Object.keys(fields);
+  const facet = (x, k) => String(fields[k](x) || "Unknown");
+  const options = (values, chosen) =>
+    values
+      .map((v) => `<option value="${esc(v)}" ${chosen === v ? "selected" : ""}>${esc(v)}</option>`)
+      .join("");
+  const selects = names
+    .map((k) => {
+      const values = [...new Set(rows.map((x) => facet(x, k)))].sort();
+      if (!values.includes(state.selected[k])) delete state.selected[k];
+      if (k === "Profile + repo" || values.length < 2) return "";
+      return `<select aria-label="Filter by ${k}" data-field="${k}"><option value="">${k} · All</option>${options(values, state.selected[k])}</select>`;
+    })
+    .join("");
+  const grouping = names.length
+    ? `<label class="group-by">Group by<select aria-label="Group by" data-field="group"><option value="">None</option>${options(names, state.group)}</select></label>`
+    : "";
+  drawResults = () => {
+    const terms = state.query.toLowerCase().split(/\s+/).filter(Boolean);
+    const filtered = rows.filter((x) => {
+      if (!Object.entries(state.selected).every(([k, v]) => facet(x, k) === v)) return false;
+      if (!terms.length) return true;
+      const text = [
+        ...(typeof x === "string" ? [x] : Object.values(x)),
+        ...names.map((k) => facet(x, k)),
+        x.number ? "#" + x.number : "",
+      ]
+        .join(" ")
+        .toLowerCase();
+      return terms.every((t) => text.includes(t));
+    });
+    const countText =
+      filtered.length === rows.length ? rows.length : filtered.length + " of " + rows.length;
+    let body;
+    if (!filtered.length)
+      body = empty(rows.length ? "No matches. Try another search or reset the filters." : emptyText);
+    else if (!state.group) body = filtered.map(draw).join("");
+    else
+      body = Array.from(
+        Map.groupBy(filtered, (x) => facet(x, state.group)),
+        ([name, entries]) => {
+          const id = state.group + "/" + name;
+          const open = terms.length || !state.closed.has(id);
+          const limit =
+            state.expanded.has(id) || terms.length
+              ? entries.length
+              : state.group === "Profile + repo"
+                ? 3
+                : 5;
+          const more =
+            entries.length > limit
+              ? action("expand", "Show " + (entries.length - limit) + " more", "text expand")
+              : "";
+          return `<details class="bucket" data-key="${esc(id)}" ${open ? "open" : ""}><summary>${esc(name)} ${count(entries.length)}</summary>${entries.slice(0, limit).map(draw).join("")}${more}</details>`;
+        },
+      ).join("");
+    return (
+      (summary ? summary(filtered) : "") +
+      card(title + ' <span role="status">' + count(countText) + "</span>", body, extra, "results")
+    );
+  };
+  return `<div class="list-tools">
+    <div class="find">${icon("search")}<input type="search" data-field="query" placeholder="Search ${esc(title.toLowerCase())}" aria-label="Search ${esc(title.toLowerCase())}" value="${esc(state.query)}"></div>
+    ${selects}${grouping}${action("reset", "Reset", "text")}</div><div id="rows">${drawResults()}</div>`;
+}
+function listKey() {
+  return page + "/" + filter;
+}
+function currentList() {
+  return listStates.get(listKey());
+}
+$("#content").addEventListener("input", (e) => {
+  const field = e.target.dataset.field;
+  if (!field) return;
+  const state = currentList(),
+    value = e.target.value;
+  if (field === "query" || field === "group") state[field] = value;
+  else if (value) state.selected[field] = value;
+  else delete state.selected[field];
+  $("#rows").innerHTML = drawResults();
+});
+$("#content").addEventListener(
+  "toggle",
+  (e) => {
+    if (!e.target.matches(".bucket") || !e.target.isConnected) return;
+    const { closed, query } = currentList();
+    if (query.trim()) return;
+    if (e.target.open) closed.delete(e.target.dataset.key);
+    else closed.add(e.target.dataset.key);
+  },
+  true,
+);
+
 function tabs(names) {
   if (!names.includes(filter)) filter = names[0];
   return (
@@ -472,37 +623,64 @@ const ticketLink = (t) =>
     esc(t) + icon("arrow-up-right"),
   );
 function engineering() {
-  let bar = tabs(["Active", "All PRs", "Plane", "Verification"]);
-  const issues = data.plane || [];
+  const bar = tabs(["All PRs", "Active", "Plane", "Verification"]);
   if (filter === "Plane")
     return (
       bar +
-      card(
-        "Latest Plane tickets " + count(issues.length),
-        issues.map(ticketRow).join("") || empty("No Plane tickets synced."),
+      browse(
+        "Plane tickets",
+        data.plane || [],
+        ticketRow,
+        {
+          Status: (t) => t.state,
+          Priority: (t) => label(t.priority || "none"),
+          Assignment: (t) => (t.mine ? "Mine" : "Others or unassigned"),
+        },
+        "Status",
         link(
           data.profile.project_id
             ? `https://app.plane.so/${data.profile.workspace}/projects/${data.profile.project_id}/issues/`
             : "https://app.plane.so/",
           "Open Plane " + icon("arrow-up-right"),
         ),
+        "No Plane tickets synced.",
       )
     );
   if (filter === "Verification")
     return (
       bar +
-      card(
+      browse(
         "Deployment checks",
-        items("verification").map(record).join("") ||
-          empty("Open a pull request to log its deployment and test evidence."),
+        items("verification"),
+        record,
+        {
+          Status: (x) => x.status,
+          Project: (x) => x.project,
+          Environment: (x) => x.deploy,
+        },
+        "Status",
+        "",
+        "Open a pull request to log its deployment and test evidence.",
       )
     );
-  const ps = prList.filter((p) => filter !== "Active" || activePR(p));
+  const ps = filter === "Active" ? prList.filter(activePR) : prList;
   return (
     bar +
-    card(
-      "Pull requests " + count(ps.length),
-      ps.map(prRow).join("") || empty("No pull requests in this view."),
+    browse(
+      "Pull requests",
+      ps,
+      (p) => prRow(p, currentList().group === "Profile + repo"),
+      {
+        "Profile + repo": (p) =>
+          [p.profile ? "@" + p.profile : "T3 snapshot", p.repo].filter(Boolean).join("  /  "),
+        Profile: (p) => p.profile || "T3 snapshot",
+        Repository: (p) => p.repo,
+        Status: (p) => label(p.state || "unknown"),
+        CI: (p) => label(p.ci || "No checks"),
+      },
+      "Profile + repo",
+      "",
+      "No pull requests in this view.",
     )
   );
 }
@@ -512,102 +690,125 @@ function research() {
   if (filter === "Colab")
     return (
       bar +
-      card(
+      browse(
         "Colab notebooks",
-        (r.notebooks || [])
-          .map((n) =>
-            row("notebook:" + n, tile("book-open", "orange"), n, "Open in Colab or record a run"),
-          )
-          .join("") || empty("No local Colab notebooks."),
+        r.notebooks || [],
+        (n) => row("notebook:" + n, tile("book-open", "orange"), n, "Open in Colab or record a run"),
+        {},
+        "",
+        "",
+        "No local Colab notebooks.",
       )
     );
   if (filter === "Datasets")
     return (
       bar +
-      card(
+      browse(
         "Local point clouds",
-        (r.datasets || [])
-          .map((n) => row("dataset:" + n, tile("database", "teal"), n, "Start an experiment"))
-          .join("") + empty((r.painted || 0) + " painted close-ups."),
+        r.datasets || [],
+        (n) => row("dataset:" + n, tile("database", "teal"), n, "Start an experiment"),
+        {},
+        "",
+        count((r.painted || 0) + " painted close-ups"),
+        "No local point clouds.",
       )
     );
+  const runs = r.runs || [];
   return (
+    '<div class="stack"><div>' +
     bar +
-    '<div class="stack">' +
-    card(
+    browse(
       "Experiments",
-      items("experiment").map(record).join("") +
-        (r.runs || [])
-          .map((x, i) =>
-            row(
-              "run:" + i,
+      [...items("experiment"), ...runs],
+      (x) =>
+        x.id
+          ? record(x)
+          : row(
+              "run:" + runs.indexOf(x),
               tile("flask-conical", "teal"),
               x.title,
               x.model + " · " + date(x.updated),
               pill("IoU " + (x.metrics.iou?.toFixed(3) ?? "N/A")),
             ),
-          )
-          .join("") || empty("Add a first experiment."),
+      {
+        Source: (x) => (x.id ? "Logged" : "Local runs"),
+        Status: (x) => x.status || "Recorded",
+        Dataset: (x) => x.dataset,
+      },
+      "Source",
+      "",
+      "Add a first experiment.",
     ) +
+    "</div>" +
     card("Current focus", empty(r.focus || "No local focus file.")) +
     "</div>"
   );
 }
 function decisions() {
-  return (
-    '<div class="stack">' +
-    card(
-      "Your decisions",
-      items("decision").map(record).join("") ||
-        empty("Capture a decision, its rationale or a failed approach."),
-      "",
-    ) +
-    card(
-      "Project decision log",
-      (data.research?.decisions || [])
-        .map(
-          (d) =>
-            `<details class="line"><summary>${esc(d.decision)}</summary><small>${esc(d.ts)} · ${esc(d.phase)}</small>${prose([d.why, d.evidence, d.result].join("\n\n"))}</details>`,
-        )
-        .join("") || empty("No decisions imported."),
-    ) +
-    "</div>"
+  return browse(
+    "Decisions",
+    [...items("decision"), ...(data.research?.decisions || [])],
+    (d) =>
+      d.id
+        ? record(d)
+        : `<details class="line"><summary>${esc(d.decision)}</summary><small>${esc(d.ts)} · ${esc(d.phase)}</small>${prose([d.why, d.evidence, d.result].join("\n\n"))}</details>`,
+    {
+      Source: (d) => (d.id ? "Your decisions" : "Project decision log"),
+      Project: (d) => d.project || "Imported",
+      Status: (d) => d.status || "Imported",
+      Phase: (d) => d.phase || "Local",
+    },
+    "Source",
+    "",
+    "Capture a decision, its rationale or a failed approach.",
   );
 }
 function expenses() {
-  const totals = {},
-    start = today(29),
+  const start = today(29),
     end = today();
-  for (const c of costs)
-    if (c.date >= start && c.date <= end) {
-      let k = c.agent + " · " + c.title;
-      totals[k] = (totals[k] || 0) + c.amount;
-    }
-  return (
-    '<div class="columns"><div class="stack">' +
-    chart() +
-    card(
-      "About these estimates",
-      empty(
-        "T3 cached token samples at local model rates, plus logged costs. Coverage can be partial. Subscription charges and provider invoices may differ. Excluded models: " +
-          (data.usage?.unpriced?.join(", ") || "none") +
-          ".",
-      ),
-    ) +
-    '</div><div class="stack">' +
-    card(
-      "Last 30 days",
-      Object.entries(totals)
-        .sort((a, b) => b[1] - a[1])
-        .map(([k, v]) => row("", tile("bot"), k, "USD", money(v), false))
-        .join("") || empty("No costs recorded."),
-    ) +
-    card(
-      "Logged costs",
-      items("expense").map(record).join("") ||
-        empty("Log cloud infrastructure, agent or experiment costs here."),
-    ) +
-    "</div></div>"
+  const totals = new Map();
+  for (const c of costs) {
+    if (c.id) continue;
+    if (c.date < start || c.date > end) continue;
+    const key = c.agent + " · " + c.title;
+    if (!totals.has(key)) totals.set(key, { title: c.title, agent: c.agent, amount: 0, charges: [] });
+    const entry = totals.get(key);
+    entry.amount += c.amount;
+    entry.charges.push(c);
+  }
+  const rows = [...totals.values()]
+    .sort((a, b) => b.amount - a.amount)
+    .concat(costs.filter((c) => c.id));
+  return browse(
+    "Spending",
+    rows,
+    (x) =>
+      x.id
+        ? record(x)
+        : row("", tile("bot"), x.agent + " · " + x.title, "Last 30 days · USD", money(x.amount), false),
+    {
+      Source: (x) => (x.id ? "Logged costs" : "Model estimates"),
+      Provider: (x) => x.agent,
+      Project: (x) => x.project || "Unassigned",
+    },
+    "Source",
+    "",
+    "No costs recorded.",
+    (selected) =>
+      '<div class="columns">' +
+      chart(
+        false,
+        selected.flatMap((x) => x.charges || [x]),
+      ) +
+      card(
+        "About these estimates",
+        empty(
+          "The chart shows the last 7 days for the current filters. Model totals cover 30 days. Logged costs are listed individually. T3 usage samples may be incomplete and differ from invoices. Excluded models: " +
+            (data.usage?.unpriced?.join(", ") || "none") +
+            ".",
+        ),
+      ) +
+      "</div>",
   );
 }
 function settings() {
@@ -652,14 +853,17 @@ function evidence(text) {
 }
 function studio() {
   return (
-    '<div class="stack">' +
-    card(
+    '<div class="stack"><div>' +
+    browse(
       "Reports",
-      items("report")
-        .map((x) => row("view:" + x.id, tile("presentation"), x.title, x.date + " · " + x.project))
-        .join("") ||
-        empty("Add your findings, screenshots and test evidence to create a printable report."),
+      items("report"),
+      (x) => row("view:" + x.id, tile("presentation"), x.title, x.date + " · " + x.project),
+      { Project: (x) => x.project, Month: (x) => x.date?.slice(0, 7) },
+      "",
+      "",
+      "Add your findings, screenshots and test evidence to create a printable report.",
     ) +
+    "</div>" +
     card(
       "Local evidence",
       data.shots.length
@@ -721,7 +925,14 @@ async function sync(force = false) {
     return;
   }
   data = latest;
-  if (!reportId) render();
+  if (!reportId) {
+    const input = document.activeElement.matches(".find input") ? document.activeElement : null;
+    render();
+    if (input && $(".find input")) {
+      $(".find input").focus({ preventScroll: true });
+      $(".find input").setSelectionRange(input.selectionStart, input.selectionEnd);
+    }
+  }
   if (data.loading.length) timer = setTimeout(() => sync().catch(warn), 900);
   else if (force) warn("Sources refreshed");
 }
@@ -887,6 +1098,8 @@ function search() {
     ...Object.entries(pages).map(([p, [n]]) => ["go:" + p, n, "Workspace"]),
     ...groups.flatMap(([n, ts], i) => ts.map((t) => ["group:" + i, t.title, n])),
     ...data.items.map((x) => ["edit:" + x.id, x.title, kinds[x.kind][0], x]),
+    ...(data.research?.notebooks || []).map((n) => ["notebook:" + n, n, "Colab"]),
+    ...(data.research?.datasets || []).map((n) => ["dataset:" + n, n, "Dataset"]),
     ...prList.map((p, i) => ["pr:" + i, p.title, prContext(p), p]),
     ...(data.plane || []).map((x) => ["ticket:" + x.ticket, x.title, x.ticket, x]),
     ...(data.research?.decisions || []).map((x, i) => ["decision:" + i, x.decision, x.phase, x]),
@@ -992,6 +1205,11 @@ async function handle(act) {
     case "go":
       go(b, c);
       break;
+    case "reset":
+      listStates.delete(listKey());
+      render();
+      $(".find input").focus();
+      break;
     case "filter":
       filter = b;
       render();
@@ -1041,7 +1259,7 @@ async function handle(act) {
             : "") +
           prList
             .filter((p) => p.ticket === b)
-            .map(prRow)
+            .map((p) => prRow(p))
             .join("") +
           items("verification")
             .filter((x) => x.project === b)
@@ -1176,6 +1394,18 @@ async function handle(act) {
 }
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-act]");
+  if (el?.dataset.act === "expand") {
+    const group = el.closest(".bucket");
+    const index = [...$("#rows").querySelectorAll(".bucket")].indexOf(group);
+    const next = group.querySelectorAll(":scope > .row, :scope > details").length;
+    currentList().expanded.add(group.dataset.key);
+    $("#rows").innerHTML = drawResults();
+    const added = $("#rows")
+      .querySelectorAll(".bucket")
+      [index]?.querySelectorAll(":scope > .row, :scope > details > summary")[next];
+    added?.focus({ preventScroll: true });
+    return;
+  }
   if (el) handle(el.dataset.act).catch(warn);
 });
 document.addEventListener("keydown", (e) => {
@@ -1206,8 +1436,8 @@ setInterval(() => {
     !document.hidden &&
     !reportId &&
     !modal.open &&
-    !$("details[open]") &&
-    !document.activeElement.closest("button,a,input")
+    !$("details.line[open]") &&
+    !document.activeElement.closest("button,a,input,select,summary")
   )
     sync().catch(warn);
 }, 30000);

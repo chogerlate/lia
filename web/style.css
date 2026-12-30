@@ -1137,3 +1137,130 @@ dialog:has(.work-detail) .cardhead {
 dialog .legend {
   flex-wrap: wrap;
 }
+.list-tools,
+.find,
+.group-by {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.list-tools {
+  flex-wrap: wrap;
+  margin: 0 0 16px;
+}
+.list-tools select,
+.find {
+  font-size: 12px;
+  background: var(--panel);
+  border: 1px solid #313238;
+  padding: 7px 9px;
+  width: auto;
+  max-width: 180px;
+  border-radius: 7px;
+  min-height: 34px;
+}
+.find {
+  flex: 1;
+  min-width: 165px;
+  max-width: none;
+  color: var(--muted);
+}
+.find input {
+  background: none;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  font-size: 13px;
+}
+.find input:focus {
+  outline: none;
+}
+.find:focus-within {
+  outline: 2px solid var(--blue);
+}
+.group-by {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 450;
+  margin-left: auto;
+}
+.list-tools .text {
+  padding: 6px;
+}
+.bucket {
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.bucket > summary {
+  padding: 11px 18px;
+  font-size: 13px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  background: #1b1c1f;
+}
+.bucket > summary::marker {
+  color: var(--muted);
+  font-size: 10px;
+}
+.bucket > summary:hover {
+  background: #232427;
+}
+.bucket .count {
+  margin-left: 6px;
+}
+.expand {
+  padding: 12px 18px;
+  color: var(--blue);
+}
+.results .row.work {
+  padding: 12px 18px;
+  gap: 3px;
+}
+.results .work strong {
+  font-size: 13.5px;
+}
+.results .work .snippet {
+  -webkit-line-clamp: 1;
+}
+@media (max-width: 760px) {
+  .list-tools select,
+  .find {
+    min-height: 40px;
+  }
+  .list-tools > select,
+  .group-by {
+    min-width: 0;
+    max-width: 100%;
+    flex: 1 1 42%;
+  }
+  .group-by {
+    flex-basis: 65%;
+    white-space: nowrap;
+  }
+  .group-by select {
+    flex: 1;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .find {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+  .results .work .snippet {
+    -webkit-line-clamp: 2;
+  }
+}
+#rows {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.results {
+  overflow: clip;
+}
+.bucket > summary {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}

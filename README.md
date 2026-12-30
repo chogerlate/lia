@@ -15,6 +15,18 @@ Local records and screenshots live in `~/.local/share/orbit/orbit.db`.
 They are private to your account and unencrypted.
 Reinstalling preserves this database.
 
+## Finding work
+
+Engineering groups pull requests by GitHub profile and repository.
+Open a PR to preview the description, branch, review, checks, change counts and linked Plane ticket.
+Select the linked ticket or PR to move between previews without leaving Orbit.
+The lists show excerpts from the last sync.
+T3-only snapshots may lack descriptions and profile data.
+
+Search within a list, combine filters, or change Group by to split the results into collapsible sections.
+Each tab remembers its filters until you reset it or reload the page.
+Use Ctrl+K to search across the workspace.
+
 ## Sources
 
 - The project list uses unarchived user threads in the T3 v2 project index.
@@ -85,3 +97,5 @@ Orbit displays the first GPU exporting gpu_busy_percent via Linux DRM.
 
 Run `python3 -m unittest`, `uvx ruff check *.py guard`, `node --check web/app.js` and `bash -n install.sh`.
 For a disposable local instance, set ORBIT_PORT to a free port and ORBIT_DATA to a private temporary folder before running `python3 orbit.py`.
+
+With Playwright available to Node and Orbit running, `node test_views.cjs` checks list filters and linked previews using synthetic data.
