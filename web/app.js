@@ -82,7 +82,7 @@ const api = async (path, body) => {
         ? await r.json()
         : r.status === 413
           ? "Report exceeds 12 MB"
-          : "Orbit could not complete this request (" + r.status + ").",
+          : "Lia could not complete this request (" + r.status + ").",
     );
   return r.json();
 };
@@ -229,7 +229,7 @@ function navigation() {
     )
     .join("");
   $("#rail").innerHTML =
-    `<div class="brand"><img src="/orbit.svg" alt=""><span class="name">Orbit</span><div class="push tools">${search}${action("new:", icon("square-pen"), "icon compose", "Quick add")}</div></div>
+    `<div class="brand"><img src="/lia.svg" alt=""><span class="name">Lia</span><div class="push tools">${search}${action("new:", icon("square-pen"), "icon compose", "Quick add")}</div></div>
  <nav>${["home", "projects", "guard"].map(nav).join("")}<div class="navtitle">Workspace</div>${["engineering", "research", "decision", "report", "expense"].map(nav).join("")}${shortcuts ? '<div class="navtitle">Projects</div>' + shortcuts : ""}</nav>
  ${nav("settings")}<div class="profile"><span class="avatar">${esc((data.profile.name || "Local")[0])}</span><div class="name">${esc(data.profile.name || "Local")}</div><i class="dot"></i></div>`;
   $("#bar").innerHTML =
@@ -319,9 +319,9 @@ function guardian() {
       "Guard a local job",
       pad(
         prose(
-          "Prefix a command with orbit-guard. It reserves 2 GB for other work, caps the job at 2 GB and blocks swap. It refuses to start under memory or disk pressure.",
+          "Prefix a command with lia-guard. It reserves 2 GB for other work, caps the job at 2 GB and blocks swap. It refuses to start under memory or disk pressure.",
         ) +
-          "<code>orbit-guard python3 train.py</code><br>" +
+          "<code>lia-guard python3 train.py</code><br>" +
           prose(
             "Use Colab for training that needs more memory. Jobs started outside this launcher keep their existing limits.",
           ),
@@ -923,7 +923,7 @@ function render() {
   navigation();
 
   const title = page === "home" ? "Command center" : pages[page][0];
-  document.title = title + " · Orbit";
+  document.title = title + " · Lia";
   const sub = {
     home: new Date().toLocaleDateString("en-US", {
       weekday: "long",
@@ -1430,7 +1430,7 @@ async function handle(act) {
       await edit(x.kind, x);
       break;
     case "delete":
-      if (confirm("Delete this Orbit record and its attachments?")) {
+      if (confirm("Delete this Lia record and its attachments?")) {
         await api("delete", { id: x.id, version: x.version });
         modal.close();
         reportId = null;

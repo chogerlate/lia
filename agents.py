@@ -78,7 +78,7 @@ def stage_file(name, folder, remaining, confined):
             target.is_relative_to(inbox)
             or (root not in (Path.home(), Path("/")) and target.is_relative_to(root))
         ):
-            raise ValueError("Use a workspace file or the Orbit inbox")
+            raise ValueError("Use a workspace file or the Lia inbox")
     with os.fdopen(
         os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb"
     ) as src:
@@ -241,7 +241,7 @@ def main():
 
         return serve(data)
     parser = argparse.ArgumentParser(
-        description="Save one local Orbit result. With no flags, read a JSON object from stdin."
+        description="Save one local Lia result. With no flags, read a JSON object from stdin."
     )
     for field in FIELDS:
         parser.add_argument("--" + field, default=argparse.SUPPRESS)

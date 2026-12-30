@@ -102,14 +102,14 @@ aside {
   align-items: center;
   gap: 7px;
   color: var(--ink);
-  font-size: 14px;
-  font-weight: 590;
-  letter-spacing: -0.3px;
-  padding: 15px 6px 13px;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.4px;
+  padding: 10px 6px 9px;
 }
 .brand img {
-  width: 20px;
-  filter: grayscale(1) brightness(1.45);
+  width: 32px;
+  height: 32px;
 }
 nav {
   flex: 1;

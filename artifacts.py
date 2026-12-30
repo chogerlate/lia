@@ -110,7 +110,7 @@ def fetch(key, profile, repo, path):
                 "GET",
                 f"/repos/{repo}/contents/{filename}?ref={ref}",
                 headers={
-                    "User-Agent": "Orbit",
+                    "User-Agent": "Lia",
                     "Authorization": "Bearer " + token,
                     "Accept": "application/vnd.github.raw+json",
                 },

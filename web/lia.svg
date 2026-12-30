@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" fill="none" role="img" aria-labelledby="title">
+  <title id="title">Lia, a winking girl with lavender hair and cat-ear headphones</title>
+  <defs>
+    <linearGradient id="hair" x2=".2" y2="1">
+      <stop stop-color="#e9deff"/>
+      <stop offset=".5" stop-color="#bda5ff"/>
+      <stop offset="1" stop-color="#8674ed"/>
+    </linearGradient>
+    <linearGradient id="iris" x2="0" y2="1">
+      <stop stop-color="#3b2961"/>
+      <stop offset=".6" stop-color="#7465e8"/>
+      <stop offset="1" stop-color="#71f3eb"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#272042" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#685ac6" d="M21 79Q20 21 80 20T139 79l4 43-13-6 3 17-29-4H55l-27 4 2-15-14 4Z"/>
+    <path fill="#504789" d="M19 65Q9 38 18 13q4-8 12-4 20 9 32 27m36 0q12-18 32-27 8-4 12 4 9 25-1 52"/>
+    <path fill="#87f3df" stroke="none" d="M25 51q-3-13 0-30 13 6 23 17m87 13q3-13 0-30-13 6-23 17"/>
+    <path fill="url(#hair)" d="M14 90C11 47 39 19 80 19s69 28 66 71l-9 31-114-1Z"/>
+    <path fill="#493f7f" d="M24 81C24 47 44 27 80 27s56 20 56 54l-7 12H31Z"/>
+    <path fill="#ffebdb" d="M27 85q0-40 53-40t53 40v19c0 27-27 40-53 40s-53-13-53-40Z"/>
+    <path stroke="#ffbeae" stroke-width="9" d="M40 114h9m62 0h9"/>
+    <path fill="url(#iris)" d="M44 97q0-13 11-13t11 13q0 13-11 13T44 97Z"/>
+    <path d="M40 84q6 7 10 1 12-5 16 7m27 10q8-15 22-7" stroke-width="6"/>
+    <circle cx="58" cy="91" r="5" fill="#fff" stroke="none"/>
+    <circle cx="51" cy="102" r="2.5" fill="#fff" stroke="none"/>
+    <path d="M73 116q7 10 15 0" stroke-width="4"/>
+    <path fill="url(#hair)" d="M18 99C7 60 38 32 78 32s74 27 64 69l-5 28-15-20 1-27q-18-6-32-26 2 14 8 23-22-3-33-23-5 20-31 27l2 26-14 20Z"/>
+    <path d="M39 60q8-10 17-12m14-5 6-1" stroke="#fff6ff" stroke-width="6"/>
+    <path fill="#504789" d="M23 83h-5Q6 83 6 96v12q0 13 12 13h5q7 0 7-7V90q0-7-7-7Zm114 0h5q12 0 12 13v12q0 13-12 13h-5q-7 0-7-7V90q0-7 7-7Z"/>
+    <path d="M16 96v12m128-12v12" stroke="#82f6df" stroke-width="7"/>
+    <path d="M141 120q-2 16-26 16"/>
+    <rect x="96" y="130" width="21" height="12" rx="6" fill="#82f6df"/>
+    <path d="m114 43 4 12 12 4-12 5-4 12-5-12-12-5 12-4Z" fill="#ffdf83" stroke-width="3.5"/>
+  </g>
+</svg>

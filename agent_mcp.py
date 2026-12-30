@@ -47,7 +47,7 @@ def handle(data, req):
         reply["result"] = {
             "protocolVersion": version if version in VERSIONS else VERSIONS[0],
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "orbit", "version": "1.0.0"},
+            "serverInfo": {"name": "lia", "version": "1.0.0"},
         }
     elif method == "ping":
         reply["result"] = {}
@@ -61,7 +61,7 @@ def handle(data, req):
             text, error = str(exc), True
         except (sqlite3.Error, OSError):
             text, error = (
-                "Check workspace files and the local Orbit installation.",
+                "Check workspace files and the local Lia installation.",
                 True,
             )
         reply["result"] = {

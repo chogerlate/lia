@@ -1,4 +1,4 @@
-"""Local Orbit server. Only this Linux user's loopback clients can connect."""
+"""Local Lia server. Only this Linux user's loopback clients can connect."""
 
 import http.client
 import json

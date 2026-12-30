@@ -1,4 +1,4 @@
-// Run against a local Orbit server with Playwright available to Node.
+// Run against a local Lia server with Playwright available to Node.
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 

@@ -77,7 +77,7 @@ function library() {
     },
     "Source",
     "",
-    "Open a file to review it here or configure local evidence in Orbit.",
+    "Open a file to review it here or configure local evidence in Lia.",
   );
 }
 

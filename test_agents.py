@@ -207,7 +207,7 @@ class Intake(unittest.TestCase):
     def test_configure_preserves_other_hooks_and_shared_files(self):
         from connect_agents import CLIENTS, RULE, configure
 
-        binary = self.data / ".local/bin/orbit-submit"
+        binary = self.data / ".local/bin/lia-submit"
         binary.parent.mkdir(parents=True)
         binary.symlink_to(Path("agents.py").resolve())
         original = {
@@ -226,7 +226,7 @@ class Intake(unittest.TestCase):
         self.assertEqual(shared.read_text().count(RULE), 1)
         for _, settings, event, _ in CLIENTS:
             entries = json.loads((self.data / settings).read_text())["hooks"][event]
-            self.assertEqual(sum("orbit-submit" in str(e) for e in entries), 1)
+            self.assertEqual(sum("lia-submit" in str(e) for e in entries), 1)
         configure(self.data, remove=True)
         self.assertEqual(shared.read_text(), "Keep this\n")
         for _, settings, _, _ in CLIENTS:

@@ -7,7 +7,7 @@ import shlex
 import tempfile
 from pathlib import Path
 
-RULE = "After substantive work, submit one short result via Orbit submit or `orbit-submit --summary …` with applicable tests, decisions, failed approaches, experiments, blockers and evidence files.\n"
+RULE = "After substantive work, submit once via Lia submit or `lia-submit --summary …` with relevant --project (ticket), --pr, --tests, --decision, --failed, --experiment, --blocker and repeated --file paths.\n"
 CLIENTS = [
     ("Codex", ".codex/hooks.json", "Stop", ".codex/AGENTS.md"),
     ("Claude", ".claude/settings.json", "Stop", ".claude/CLAUDE.md"),
@@ -23,7 +23,7 @@ def write(path, text):
 
 
 def configure(home, remove=False):
-    binary = home / ".local/bin/orbit-submit"
+    binary = home / ".local/bin/lia-submit"
     if not remove and not os.access(binary, os.X_OK):
         raise SystemExit("Run ./install.sh first")
     for agent, settings, event, instructions in CLIENTS:

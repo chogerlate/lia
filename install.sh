@@ -16,7 +16,7 @@ install -m 700 guard "$app/guard"
 ln -sfn "$app/guard" "$bin/orbit-guard"
 cat > "$units/orbit.service" <<'UNIT'
 [Unit]
-Description=Orbit local workspace
+Description=Lia local workspace
 
 [Service]
 Environment=PATH=%h/.local/bin:/usr/bin
@@ -39,13 +39,16 @@ curl -fsS --retry-connrefused --retry 3 --retry-delay 1 "$url" >/dev/null
 exec xdg-open "$url"
 LAUNCH
 chmod 700 "$bin/orbit"
+ln -sfn "$bin/orbit" "$bin/lia"
+ln -sfn "$app/agents.py" "$bin/lia-submit"
+ln -sfn "$app/guard" "$bin/lia-guard"
 cat > "$launchers/orbit.desktop" <<ENTRY
 [Desktop Entry]
 Type=Application
-Name=Orbit
+Name=Lia
 Comment=Open your local command center
-Exec="$bin/orbit"
-Icon=$app/web/orbit.svg
+Exec="$bin/lia"
+Icon=$app/web/lia.svg
 Categories=Development;
 Terminal=false
 ENTRY
