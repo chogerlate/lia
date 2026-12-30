@@ -5,6 +5,22 @@ import sources
 
 
 class Sources(unittest.TestCase):
+    def test_preview(self):
+        self.assertEqual(sources.preview(None), "")
+        self.assertEqual(
+            sources.preview(
+                "Overview Story\nReview costs\nScope & Key Objectives\nDetails"
+            ),
+            "Review costs",
+        )
+        self.assertEqual(
+            sources.preview(
+                "On hold\n🎯 Context & Intent\nPlane Work Item: url\nPairing: agent\nGoal: Add filters\nDetails"
+            ),
+            "On hold\nGoal: Add filters",
+        )
+        self.assertEqual(sources.preview("x" * 900), "x" * 600 + "…")
+
     @patch.object(sources, "PREFIX", "TASK")
     def test_ticket(self):
         self.assertEqual(sources.ticket("fix: [task-123] cost"), "TASK-123")

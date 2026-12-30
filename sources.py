@@ -39,6 +39,33 @@ def ticket(text):
     return m[0].upper() if m else ""
 
 
+def preview(text):
+    # Skip the team's template fields but keep notices above the goal.
+    lines = []
+    for raw in (text or "").splitlines():
+        line = raw.strip()
+        if not line or line in {
+            "🎯 Context & Intent",
+            "🤖 Agentic Execution Summary",
+            "Overview Story",
+            "In plain language",
+        }:
+            continue
+        if line.startswith(
+            ("Plane Work Item:", "Plane Work Items:", "Category: [", "Pairing:")
+        ):
+            continue
+        if lines and line.startswith(
+            ("Scope & Key Objectives", "Autonomous Decisions & Trade-offs:")
+        ):
+            break
+        lines.append(line)
+        if line.startswith("Goal:") or len(lines) == 4:
+            break
+    excerpt = "\n".join(lines)
+    return excerpt[:600].rstrip() + "…" if len(excerpt) > 600 else excerpt
+
+
 def projects():
     env = (T3 / "environment-id").read_text().strip()
     result = {}
@@ -85,7 +112,8 @@ def projects():
 
 def github():
     query = """{viewer{pullRequests(first:40,orderBy:{field:UPDATED_AT,direction:DESC}){
-    nodes{title number url state isDraft updatedAt headRefName
+    nodes{title number url state isDraft updatedAt headRefName baseRefName bodyText
+    repository{nameWithOwner} author{login} changedFiles additions deletions reviewDecision
     commits(last:1){nodes{commit{statusCheckRollup{state}}}}
     mergeCommit{deployments(first:1,orderBy:{field:CREATED_AT,direction:DESC}){nodes{environment latestStatus{state}}}}
     }}}}"""
@@ -98,6 +126,15 @@ def github():
         rows.append(
             {
                 "title": p["title"],
+                "preview": preview(p.get("bodyText")),
+                "repo": p["repository"]["nameWithOwner"],
+                "author": (p["author"] or {}).get("login"),
+                "head": p["headRefName"],
+                "base": p["baseRefName"],
+                "files": p["changedFiles"],
+                "additions": p["additions"],
+                "deletions": p["deletions"],
+                "review": p["reviewDecision"],
                 "number": p["number"],
                 "url": p["url"],
                 "state": "draft"
@@ -128,12 +165,13 @@ def plane():
 
     states = {s["id"]: s["name"] for s in get("/states/")}
     issues = get(
-        "/work-items/?per_page=100&order_by=-updated_at&fields=sequence_id,name,priority,state,created_at,updated_at,assignees"
+        "/work-items/?per_page=100&order_by=-updated_at&fields=sequence_id,name,priority,state,created_at,updated_at,assignees,description_stripped"
     )
     return [
         {
             "ticket": f"{PREFIX}-{p['sequence_id']}",
             "title": p["name"],
+            "preview": preview(p.get("description_stripped")),
             "priority": p["priority"],
             "state": states.get(p["state"], "Unknown"),
             "created": p["created_at"],
