@@ -23,7 +23,7 @@ class Install(unittest.TestCase):
                     "python3",
                     "-c",
                     (
-                        "import orbit, os; orbit.init(); os.chdir(os.environ['HOME']); "
+                        "import orbit, os; orbit.storage.init(); os.chdir(os.environ['HOME']); "
                         "assert orbit.usage() == {'rows': [], 'unpriced': []}"
                     ),
                 ],

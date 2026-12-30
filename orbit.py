@@ -10,16 +10,14 @@ import subprocess
 import sys
 import threading
 import time
-from contextlib import closing
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from lia import artifacts, chat, sources, submissions
+from lia import artifacts, chat, sources, storage
 from lia.sources import CONFIG
 
 ROOT = Path(__file__).resolve().parent
-DATA = Path(os.environ.get("ORBIT_DATA", Path.home() / ".local/share/orbit"))
 PORT = int(os.getenv("ORBIT_PORT", "8765"))
 HOST = f"127.0.0.1:{PORT}"
 MIME = {
@@ -30,7 +28,6 @@ MIME = {
     "woff2": "font/woff2",
     "png": "image/png",
 }
-KINDS = {"project", "decision", "experiment", "verification", "expense", "report"}
 CACHE = {}
 SYNC = {}
 LOCK = threading.Lock()
@@ -100,86 +97,16 @@ def refresh(force=False):
                 threading.Thread(target=load, args=(name, fn), daemon=True).start()
 
 
-def database():
-    return sqlite3.connect(DATA / "orbit.db")
-
-
-def init():
-    DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with closing(database()) as db:
-        submissions.init(db)
-        db.execute(
-            "CREATE TABLE IF NOT EXISTS items(id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT NOT NULL, images TEXT NOT NULL, version INTEGER NOT NULL)"
-        )
-
-
-def save(item):
-    if not isinstance(item, dict) or any(
-        not isinstance(x, str) or (k != "images" and len(x) > 30000)
-        for k, x in item.items()
-    ):
-        raise ValueError
-    if (
-        item.get("kind") not in KINDS
-        or not item.get("title", "").strip()
-        or len(item["title"]) > 250
-    ):
-        raise ValueError
-    if (item["kind"] == "expense" or item.get("amount")) and not re.fullmatch(
-        r"\d{1,9}(\.\d{1,6})?", item.get("amount", "")
-    ):
-        raise ValueError
-    if item.get("url") and not re.match(
-        r"https?://[^\s]+$", item["url"], re.IGNORECASE
-    ):
-        raise ValueError
-    images = json.loads(item.pop("images", "[]"))
-    if (
-        not isinstance(images, list)
-        or len(images) > 12
-        or any(
-            not isinstance(i, str)
-            or not re.fullmatch(
-                "data:image/(?:png|jpeg|webp);base64,[a-zA-Z0-9+/=]+", i
-            )
-            for i in images
-        )
-    ):
-        raise ValueError
-    key = item.pop("id", "")
-    version = item.pop("version", "")
-    values = json.dumps(item), json.dumps(images)
-    with closing(database()) as db, db:
-        if key:
-            if not db.execute(
-                "UPDATE items SET data=?, images=?, version=version+1 WHERE id=? AND version=?",
-                (*values, int(key), int(version)),
-            ).rowcount:
-                raise ValueError
-            return int(key)
-        return db.execute(
-            "INSERT INTO items(data,images,version) VALUES(?,?,1)", values
-        ).lastrowid
-
-
 def state():
     refresh()
-    with closing(database()) as db:
-        history = submissions.history(db)
-        rows = [
-            {**json.loads(data), "id": key, "version": version}
-            for key, data, version in db.execute(
-                "SELECT id,data,version FROM items ORDER BY id DESC"
-            )
-        ]
+    records = storage.records()
     with LOCK:
         return {
             **{k: v for k, v in CACHE.items() if k not in GITHUB},
             "github": [pr for key in GITHUB for pr in CACHE.get(key, [])],
             "sync": SYNC.copy(),
             "loading": list(LOADING),
-            "items": rows,
-            **history,
+            **records,
             "profile": {
                 k: CONFIG[k]
                 for k in (
@@ -252,7 +179,7 @@ class Handler(BaseHTTPRequestHandler):
     def artifact(self, key, mode):
         try:
             if key.startswith("agent-"):
-                path = DATA / "evidence" / key
+                path = storage.DATA / "evidence" / key
                 ext = artifacts.extension(key)
             elif "." in key:
                 path = artifacts.ROOT / key
@@ -337,8 +264,7 @@ class Handler(BaseHTTPRequestHandler):
             f = FILES[self.path]
             return self.reply(f.read_bytes(), MIME[f.suffix[1:]])
         if match := re.fullmatch("/api/runs/([1-9][0-9]{0,17})", self.path):
-            with closing(database()) as db:
-                return self.reply(submissions.history(db, int(match[1])))
+            return self.reply(storage.runs(int(match[1])))
         if self.path == "/api/state":
             return self.reply(state())
         if self.path == "/api/machine":
@@ -350,13 +276,10 @@ class Handler(BaseHTTPRequestHandler):
             if not proof.is_file():
                 return self.send_error(404)
             return self.reply(proof.read_text())
-        if re.fullmatch("/api/images/[0-9]+", self.path):
-            with closing(database()) as db:
-                row = db.execute(
-                    "SELECT images FROM items WHERE id=?", (self.path.split("/")[-1],)
-                ).fetchone()
-                if row:
-                    return self.reply(row[0].encode())
+        if match := re.fullmatch("/api/images/([0-9]+)", self.path):
+            images = storage.images(match[1])
+            if images is not None:
+                return self.reply(images)
         self.send_error(404)
 
     def do_POST(self):
@@ -390,26 +313,15 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/chat/stop":
                 return self.reply(chat.stop(payload["id"]))
             if self.path == "/api/save":
-                return self.reply(save(payload))
+                return self.reply(storage.save(payload))
             if self.path == "/api/refresh":
                 refresh(True)
                 return self.reply(state())
             if self.path == "/api/resolve":
-                with closing(database()) as db, db:
-                    if not db.execute(
-                        "UPDATE submissions SET blocked=0 WHERE id=? AND blocked=1",
-                        (int(payload["id"]),),
-                    ).rowcount:
-                        raise ValueError
+                storage.resolve(payload["id"])
                 return self.reply(True)
             if self.path == "/api/delete":
-                with closing(database()) as db, db:
-                    changed = db.execute(
-                        "DELETE FROM items WHERE id=? AND version=?",
-                        (int(payload["id"]), int(payload["version"])),
-                    ).rowcount
-                if not changed:
-                    raise ValueError
+                storage.delete(payload["id"], payload["version"])
                 return self.reply(True)
         except (TypeError, KeyError, ValueError, OverflowError):
             return self.reply(
@@ -420,7 +332,7 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     os.umask(0o077)
-    init()
+    storage.init()
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     refresh()
     server.serve_forever()

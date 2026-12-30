@@ -6,22 +6,21 @@ import json
 import os
 import sqlite3
 import sys
-from pathlib import Path
 
+from lia.storage import DATA
 from lia.submissions import FIELDS, submit
 
 
 def main():
     os.umask(0o077)
-    data = Path(os.environ.get("ORBIT_DATA", Path.home() / ".local/share/orbit"))
     if len(sys.argv) == 3 and sys.argv[1] == "--hook":
         from lia.agent_hooks import run
 
-        return run(data, sys.argv[2])
+        return run(DATA, sys.argv[2])
     if sys.argv[1:] == ["--mcp"]:
         from lia.agent_mcp import serve
 
-        return serve(data)
+        return serve(DATA)
     parser = argparse.ArgumentParser(
         description="Save one local Lia result. With no flags, read a JSON object from stdin."
     )
@@ -37,7 +36,7 @@ def main():
     args = vars(parser.parse_args())
     try:
         payload = args or json.loads(sys.stdin.buffer.read(65537))
-        print("Saved", submit(data, payload))
+        print("Saved", submit(DATA, payload))
     except (ValueError, OSError, sqlite3.Error) as exc:
         parser.error(str(exc))
 

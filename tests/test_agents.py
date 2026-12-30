@@ -8,8 +8,7 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
-import orbit
-from lia import submissions
+from lia import storage, submissions
 
 
 class Intake(unittest.TestCase):
@@ -17,13 +16,13 @@ class Intake(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.data = Path(temp.name)
-        self.enterContext(patch.object(orbit, "DATA", self.data))
+        self.enterContext(patch.object(storage, "DATA", self.data))
         self.enterContext(
             patch.dict(
                 os.environ, ORBIT_DATA=str(self.data), T3CODE_THREAD_ID="test-thread"
             )
         )
-        orbit.init()
+        storage.init()
         self.file = self.data / "evidence.md"
         self.file.write_text("# Proof")
         self.payload = {
@@ -46,7 +45,7 @@ class Intake(unittest.TestCase):
             )
         self.assertEqual(len(set(ids)), 1)
         self.file.unlink()
-        with closing(orbit.database()) as db:
+        with closing(storage.database()) as db:
             (run,) = submissions.history(db)["submissions"]
             records = [json.loads(d) for (d,) in db.execute("SELECT data FROM items")]
         self.assertTrue(run["blocked"])
@@ -74,7 +73,7 @@ class Intake(unittest.TestCase):
         ]:
             with self.assertRaises(ValueError):
                 submissions.submit(self.data, self.payload | bad)
-        with closing(orbit.database()) as db:
+        with closing(storage.database()) as db:
             self.assertEqual(submissions.history(db)["submissions"], [])
             self.assertEqual(db.execute("SELECT count(*) FROM items").fetchone()[0], 0)
         self.assertEqual(list((self.data / "evidence").iterdir()), [])
@@ -87,7 +86,7 @@ class Intake(unittest.TestCase):
             text=True,
         )
         self.assertEqual(result.stdout, "Saved 1\n")
-        with closing(orbit.database()) as db:
+        with closing(storage.database()) as db:
             self.assertEqual(submissions.history(db)["submissions"][0]["summary"], "Done")
 
     def test_stdio(self):
@@ -144,11 +143,11 @@ class Intake(unittest.TestCase):
         self.assertTrue(result[3]["isError"])
         self.assertTrue(result[4]["isError"])
         self.assertEqual(result[5], {})
-        with closing(orbit.database()) as db:
+        with closing(storage.database()) as db:
             self.assertEqual(len(submissions.history(db)["submissions"]), 1)
 
     def test_history_keeps_open_blockers(self):
-        with closing(orbit.database()) as db, db:
+        with closing(storage.database()) as db, db:
             db.executemany(
                 "INSERT INTO submissions(fingerprint,created,data,blocked) VALUES(?,0,'{}',?)",
                 [(str(i), int(i == 0)) for i in range(103)],
@@ -201,7 +200,7 @@ class Intake(unittest.TestCase):
                 check=True,
             )
             self.assertEqual(proc.stdout, "{}\n")
-        with closing(orbit.database()) as db:
+        with closing(storage.database()) as db:
             self.assertEqual(len(submissions.history(db)["submissions"]), 2)
 
     def test_configure_preserves_other_hooks_and_shared_files(self):

@@ -16,7 +16,7 @@ const { chromium } = require("playwright");
       "-c",
       `
 import orbit
-orbit.init()
+orbit.storage.init()
 orbit.refresh=lambda *args: None
 orbit.CACHE["projects"]={"projects":{"Demo":[{"title":"Example","link":"t3-thread://v2/local/example","updated":"2026-01-01","status":"completed"}]}}
 orbit.CACHE["plane"]=[{"ticket":"TASK-7","title":"Check login","state":"Todo"}]
