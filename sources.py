@@ -28,9 +28,9 @@ CG = (
 )
 
 
-def command(*args):
+def command(*args, env=None):
     return subprocess.check_output(
-        args, stderr=subprocess.DEVNULL, timeout=18, text=True
+        args, stderr=subprocess.DEVNULL, timeout=18, text=True, env=env
     ).strip()
 
 
@@ -97,6 +97,8 @@ def projects():
                 title = s.get("title") or pr["url"]
                 prs[pr["url"].lower()] = {
                     "title": title,
+                    "repo": pr.get("repository"),
+                    "author": (s.get("author") or {}).get("login"),
                     "number": pr["number"],
                     "url": pr["url"],
                     "state": "draft"
@@ -110,16 +112,36 @@ def projects():
     return {"projects": result, "prs": list(prs.values())}
 
 
-def github():
-    query = """{viewer{pullRequests(first:40,orderBy:{field:UPDATED_AT,direction:DESC}){
+def github(profile=None):
+    query = """{viewer{login pullRequests(first:40,orderBy:{field:UPDATED_AT,direction:DESC}){
     nodes{title number url state isDraft updatedAt headRefName baseRefName bodyText
     repository{nameWithOwner} author{login} changedFiles additions deletions reviewDecision
     commits(last:1){nodes{commit{statusCheckRollup{state}}}}
     mergeCommit{deployments(first:1,orderBy:{field:CREATED_AT,direction:DESC}){nodes{environment latestStatus{state}}}}
     }}}}"""
-    data = json.loads(command("gh", "api", "graphql", "-f", "query=" + query))
+    env = None
+    if profile:
+        token = command(
+            "gh", "auth", "token", "--hostname", "github.com", "--user", profile
+        )
+        env = {**os.environ, "GH_TOKEN": token}
+    data = json.loads(
+        command(
+            "gh",
+            "api",
+            "--hostname",
+            "github.com",
+            "graphql",
+            "-f",
+            "query=" + query,
+            env=env,
+        )
+    )
+    viewer = data["data"]["viewer"]
+    if profile and viewer["login"].lower() != profile.lower():
+        raise ValueError("Unexpected GitHub account")
     rows = []
-    for p in data["data"]["viewer"]["pullRequests"]["nodes"]:
+    for p in viewer["pullRequests"]["nodes"]:
         commits = p["commits"]["nodes"]
         ci = commits and commits[0]["commit"]["statusCheckRollup"]
         dep = ((p["mergeCommit"] or {}).get("deployments") or {}).get("nodes", [])
@@ -128,6 +150,7 @@ def github():
                 "title": p["title"],
                 "preview": preview(p.get("bodyText")),
                 "repo": p["repository"]["nameWithOwner"],
+                "profile": viewer["login"],
                 "author": (p["author"] or {}).get("login"),
                 "head": p["headRefName"],
                 "base": p["baseRefName"],

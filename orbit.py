@@ -8,6 +8,7 @@ import sys
 import threading
 import time
 from contextlib import closing
+from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -44,8 +45,7 @@ def usage():
     return json.loads(sources.command(sys.executable, ROOT / "usage.py"))
 
 
-def load(fn):
-    name = fn.__name__
+def load(name, fn):
     try:
         value = fn()
         json.dumps(value, allow_nan=False)
@@ -68,22 +68,27 @@ def load(fn):
             LOADING.discard(name)
 
 
+GITHUB = {
+    "github:" + login: partial(sources.github, login)
+    for login in CONFIG.get("github_profiles", [])
+} or {"github": sources.github}
+
+
 def refresh(force=False):
     with LOCK:
-        for fn, ttl in [
-            (sources.projects, 20),
-            (sources.research, 120),
-            (usage, 300),
-            (sources.github, 300),
-            (sources.plane, 300),
+        for name, fn, ttl in [
+            ("projects", sources.projects, 20),
+            ("research", sources.research, 120),
+            ("usage", usage, 300),
+            *((key, fetch, 300) for key, fetch in GITHUB.items()),
+            ("plane", sources.plane, 300),
         ]:
-            name = fn.__name__
             if name not in LOADING and time.time() - SYNC.get(name, {}).get(
                 "attempt", 0
             ) >= (8 if force else ttl):
                 SYNC[name] = {**SYNC.get(name, {}), "attempt": time.time()}
                 LOADING.add(name)
-                threading.Thread(target=load, args=(fn,), daemon=True).start()
+                threading.Thread(target=load, args=(name, fn), daemon=True).start()
 
 
 def database():
@@ -158,7 +163,8 @@ def state():
         ]
     with LOCK:
         return {
-            **CACHE,
+            **{k: v for k, v in CACHE.items() if k not in GITHUB},
+            "github": [pr for key in GITHUB for pr in CACHE.get(key, [])],
             "sync": SYNC.copy(),
             "loading": list(LOADING),
             "items": rows,

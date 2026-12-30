@@ -20,7 +20,9 @@ Reinstalling preserves this database.
 - The project list uses unarchived user threads in the T3 v2 project index.
   Select a project to resume a thread or save a decision.
   Completion counts describe the latest runs, not the project's overall completion.
-- GitHub reads the active gh account's 40 latest updated authored PRs, checks and merge-commit deployments.
+- GitHub reads up to 40 recently updated authored PRs per profile, including checks and merge-commit deployments.
+  Set `github_profiles` to an array of signed-in GitHub.com usernames in the local config to sync accounts independently.
+  If omitted, Orbit uses the active gh account.
   T3 supplies additional linked PR snapshots.
   Deployment requires a GitHub deployment record or a manually logged verification.
 - Plane reads 100 recently updated tickets and their states through a configured Herdr profile or the PLANE_API_KEY environment variable.

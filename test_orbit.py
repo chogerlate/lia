@@ -5,6 +5,19 @@ import sources
 
 
 class Sources(unittest.TestCase):
+    @patch("sources.command")
+    def test_profile_isolation(self, command):
+        command.side_effect = [
+            "test-only",
+            '{"data":{"viewer":{"login":"alex","pullRequests":{"nodes":[]}}}}',
+        ]
+        self.assertEqual(sources.github("alex"), [])
+        self.assertEqual(command.call_args.kwargs["env"]["GH_TOKEN"], "test-only")
+        self.assertNotIn("test-only", command.call_args.args)
+        command.side_effect = ["test-only", '{"data":{"viewer":{"login":"other"}}}']
+        with self.assertRaises(ValueError):
+            sources.github("alex")
+
     def test_preview(self):
         self.assertEqual(sources.preview(None), "")
         self.assertEqual(
