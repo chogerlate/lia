@@ -1264,3 +1264,133 @@ dialog .legend {
   top: 0;
   z-index: 1;
 }
+
+.studio-tools {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 8px;
+}
+.files {
+  max-height: 220px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.thumb {
+  width: 42px;
+  height: 34px;
+  object-fit: cover;
+  border-radius: 5px;
+}
+.screenshot {
+  width: 100%;
+  cursor: zoom-in;
+}
+#viewer[open] {
+  width: min(1180px, 96vw);
+  height: 90dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#viewer [hidden] {
+  display: none;
+}
+#viewer header,
+#viewer footer {
+  flex: none;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px;
+}
+#file-title {
+  font-weight: 520;
+}
+#viewer footer {
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+}
+#viewer .controls {
+  margin-left: auto;
+}
+#viewer footer:not(:has(.controls > *, .sequence:not([hidden]))) {
+  display: none;
+}
+#viewer button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.stage {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+  background: var(--side);
+}
+.stage > * {
+  margin: auto;
+  flex: none;
+  max-width: 100%;
+}
+.stage > span {
+  color: var(--muted);
+  text-align: center;
+}
+.stage img,
+.stage video {
+  max-height: 100%;
+}
+.stage img.zoom {
+  max-width: none;
+  max-height: none;
+  min-width: 100%;
+}
+.stage video {
+  width: 100%;
+  height: 100%;
+}
+.document {
+  width: 800px;
+  padding: clamp(16px, 4vw, 48px);
+  margin: 0 auto;
+  align-self: flex-start;
+  background: var(--panel);
+  border-radius: 8px;
+  line-height: 1.65;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  overflow-x: auto;
+}
+.document p,
+.document h1,
+.document h2,
+.document h3 {
+  margin-bottom: 0.8em;
+}
+.document a {
+  display: inline;
+  color: var(--blue);
+  text-decoration: underline;
+}
+.document code {
+  display: inline;
+  padding: 2px 4px;
+}
+.document pre {
+  background: var(--hover);
+  overflow: auto;
+  padding: 12px;
+}
+.document table {
+  border-collapse: collapse;
+}
+.document th,
+.document td {
+  padding: 6px 12px;
+  border: 1px solid #343538;
+}

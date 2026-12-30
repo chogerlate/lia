@@ -516,7 +516,7 @@ function chart(short = false, entries = costs) {
   );
 }
 const listStates = new Map();
-let drawResults;
+let drawResults, resultGroups;
 
 function browse(
   title,
@@ -563,6 +563,9 @@ function browse(
         .toLowerCase();
       return terms.every((t) => text.includes(t));
     });
+    resultGroups = state.group
+      ? Map.groupBy(filtered, (x) => facet(x, state.group))
+      : new Map([["", filtered]]);
     const countText =
       filtered.length === rows.length ? rows.length : filtered.length + " of " + rows.length;
     let body;
@@ -571,7 +574,7 @@ function browse(
     else if (!state.group) body = filtered.map(draw).join("");
     else
       body = Array.from(
-        Map.groupBy(filtered, (x) => facet(x, state.group)),
+        resultGroups,
         ([name, entries]) => {
           const id = state.group + "/" + name;
           const open = terms.length || !state.closed.has(id);
@@ -869,7 +872,14 @@ function evidence(text) {
     .join("");
 }
 function studio() {
+  const bar =
+    '<div class="studio-tools">' +
+    tabs(["Reports", "Artifacts"]) +
+    action("open-file", icon("folder") + "Open file", "btn") +
+    "</div>";
+  if (filter === "Artifacts") return bar + library();
   return (
+    bar +
     '<div class="stack"><div>' +
     browse(
       "Reports",
@@ -883,10 +893,12 @@ function studio() {
     "</div>" +
     card(
       "Local evidence",
-      data.shots.length
+      data.shots?.length
         ? pad(
             '<div class="preview">' +
-              data.shots.map((src) => `<img alt="Verification screenshot" src="${esc(src)}">`).join("") +
+              data.shots
+                .map((src, i) => screenshot(src, "Verification screenshot " + (i + 1)))
+                .join("") +
               "</div><br>" +
               action("import", "Use these screenshots and verification notes", "btn"),
           )
@@ -912,7 +924,7 @@ function render() {
     guard: "Live resource usage and agent limits",
     projects: "Pick up where you left off",
     decision: "Decisions, rationale and failed approaches",
-    report: "Build a report from screenshots and test results",
+    report: "Review artifacts and build reports from test evidence",
     research: "Experiments, notebooks and datasets",
     expense: "Model estimates and logged infrastructure costs",
     settings: "Read-only integrations · Data stays on this machine",
@@ -937,8 +949,10 @@ function render() {
 async function sync(force = false) {
   clearTimeout(timer);
   const latest = await api(force ? "refresh" : "state", force ? {} : null);
-  if (modal.open) {
-    modal.addEventListener("close", () => sync().catch(warn), { once: true });
+  if (modal.open || viewer.open) {
+    (modal.open ? modal : viewer).addEventListener("close", () => sync().catch(warn), {
+      once: true,
+    });
     return;
   }
   data = latest;
@@ -1099,7 +1113,7 @@ async function view(id) {
     (x.notes ? "<h2>Executive summary</h2>" + prose(x.notes) : "") +
     "<h2>Test evidence</h2>" +
     evidence(x.evidence) +
-    images.map((src, i) => '<img alt="Evidence ' + (i + 1) + '" src="' + esc(src) + '">').join("") +
+    images.map((src, i) => screenshot(src, "Evidence " + (i + 1))).join("") +
     (x.next ? "<h2>Recommendation</h2>" + prose(x.next) : "") +
     "</article>";
   window.scrollTo(0, 0);
@@ -1202,6 +1216,7 @@ function pr(i) {
         (p.ticket && data.profile.workspace ? ticketLink(p.ticket) : "") +
         "</div>",
     ) +
+      attachments([p]) +
       (issue ? '<h3 class="section-label">Linked Plane ticket</h3>' + ticketRow(issue) : "") +
       logs.map(record).join("") +
       pad(
@@ -1215,6 +1230,9 @@ async function handle(act) {
   const [a, b, c] = act.split(":"),
     x = data.items.find((x) => x.id === +b);
   switch (a) {
+    case "open-file":
+      picker.click();
+      break;
     case "menu":
       document.body.classList.toggle(innerWidth <= 1000 ? "open" : "compact");
       navigation();
@@ -1271,6 +1289,7 @@ async function handle(act) {
             "</small></div><br>" +
             ticketLink(b),
         ) +
+          attachments(prList.filter((p) => p.ticket === b)) +
           (prList.some((p) => p.ticket === b)
             ? '<h3 class="section-label">Linked pull requests</h3>'
             : "") +
@@ -1411,6 +1430,7 @@ async function handle(act) {
 }
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-act]");
+  if (el?.matches('[data-act^="artifact:"], .screenshot')) return openArtifact(el);
   if (el?.dataset.act === "expand") {
     const group = el.closest(".bucket");
     const index = [...$("#rows").querySelectorAll(".bucket")].indexOf(group);
@@ -1428,7 +1448,7 @@ document.addEventListener("click", (e) => {
 document.addEventListener("keydown", (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
     e.preventDefault();
-    if (!modal.open) search();
+    if (!modal.open && !viewer.open) search();
   }
   if (e.key === "Escape" && document.body.classList.contains("open")) {
     document.body.classList.remove("open");
@@ -1453,6 +1473,7 @@ setInterval(() => {
     !document.hidden &&
     !reportId &&
     !modal.open &&
+    !viewer.open &&
     !$("details.line[open]") &&
     !document.activeElement.closest("button,a,input,select,summary")
   )

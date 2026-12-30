@@ -13,6 +13,7 @@
     <link rel="icon" href="/orbit.svg" />
     <link rel="preload" href="/inter.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/style.css" />
+    <script defer src="/artifacts.js"></script>
     <script defer src="/app.js"></script>
   </head>
   <body>
@@ -24,6 +25,8 @@
       <main tabindex="-1" id="content"><h1>Opening Orbit…</h1></main>
     </div>
     <dialog id="modal" aria-labelledby="dialog-title"></dialog>
+    <dialog id="viewer" aria-labelledby="file-title"></dialog>
+    <input id="open-file" type="file" hidden />
     <div role="status" id="toast"></div>
   </body>
 </html>

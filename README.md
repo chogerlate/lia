@@ -27,6 +27,29 @@ Search within a list, combine filters, or change Group by to split the results i
 Each tab remembers its filters until you reset it or reload the page.
 Use Ctrl+K to search across the workspace.
 
+## Reviewing artifacts
+
+Choose **Demo Studio > Open file** for a one-time preview, or **Artifacts** to search and group local evidence and GitHub files.
+PR previews and their linked Plane tickets show supported GitHub file links from the PR description.
+Use the arrow keys to move between files and Escape to return.
+Select screenshots in a report to enlarge them.
+
+- Images include PNG, JPEG, GIF, WebP, AVIF, BMP and TIFF.
+- Video includes MP4, M4V, WebM, MOV, MKV, AVI and OGV.
+  Browser playback supports seeking and falls back to local FFmpeg conversion if decoding fails.
+- PDFs render one page at a time with Poppler.
+- Markdown uses the bundled markdown-it 15.3.0 with raw HTML and external image loading disabled.
+  Markdown and plain text previews are limited to 1 MiB.
+
+Install `pdfinfo`, `pdftoppm`, `ffmpeg`, `bwrap` and `prlimit` for local conversion.
+Conversion runs in a Linux sandbox without network access and requires unprivileged user namespaces.
+The file picker reads supported images, videos and text directly in your browser.
+Selected PDFs and files needing conversion go to the loopback service, up to 128 MiB each.
+GitHub downloads have the same limit and use the PR profile for same-repository GitHub blob and raw links only.
+Private GitHub files are fetched on demand.
+Temporary copies use a private directory, pruned to 256 MiB and one hour on writes and removed when the installed service stops.
+Add file paths to `media_files` to keep them listed between sessions.
+
 ## Sources
 
 - The project list uses unarchived user threads in the T3 v2 project index.
@@ -76,7 +99,8 @@ Plane accepts a Herdr secret named `plane/<herdr_profile>` or an API key in the 
   "painted": "painted",
   "decisions": "~/Projects/decisions.tsv",
   "screenshots": "~/Pictures/evidence",
-  "proof": "~/Documents/verification.md"
+  "proof": "~/Documents/verification.md",
+  "media_files": ["~/Documents/report.pdf", "~/Videos/demo.mp4"]
 }
 ```
 
@@ -95,7 +119,7 @@ Orbit displays the first GPU exporting gpu_busy_percent via Linux DRM.
 
 ## Checks
 
-Run `python3 -m unittest`, `uvx ruff check *.py guard`, `node --check web/app.js` and `bash -n install.sh`.
+Run `python3 -m unittest`, `uvx ruff check *.py guard`, `node --check web/app.js`, `node --check web/artifacts.js` and `bash -n install.sh`.
 For a disposable local instance, set ORBIT_PORT to a free port and ORBIT_DATA to a private temporary folder before running `python3 orbit.py`.
 
-With Playwright available to Node and Orbit running, `node test_views.cjs` checks list filters and linked previews using synthetic data.
+With Playwright available to Node and Orbit running, `node test_views.cjs` checks list filters, linked previews and artifact navigation using synthetic data.
