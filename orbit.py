@@ -17,6 +17,7 @@ from pathlib import Path
 
 import agents
 import artifacts
+import chat
 import sources
 from sources import CONFIG
 
@@ -381,7 +382,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_error(403)
             if not 0 < size <= 12 * 1024**2:
                 return self.send_error(413)
+            if self.path.startswith("/api/chat") and size > 96 * 1024:
+                return self.send_error(413)
             payload = json.loads(self.rfile.read(size))
+            if self.path == "/api/chat":
+                try:
+                    return self.reply(chat.ask(payload))
+                except chat.ChatError as exc:
+                    return self.reply(str(exc), status=400)
+            if self.path == "/api/chat/stop":
+                return self.reply(chat.stop(payload["id"]))
             if self.path == "/api/save":
                 return self.reply(save(payload))
             if self.path == "/api/refresh":
