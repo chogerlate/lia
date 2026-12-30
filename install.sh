@@ -8,7 +8,7 @@ units="$HOME/.config/systemd/user"
 launchers="$HOME/.local/share/applications"
 umask 077
 mkdir -p "$app/web" "$app/../inbox" "$bin" "$units" "$launchers"
-install -m 600 orbit.py agent_mcp.py sources.py artifacts.py usage.py INTER-LICENSE LUCIDE-LICENSE MARKDOWN-IT-LICENSE "$app/"
+install -m 600 orbit.py agent_mcp.py agent_hooks.py sources.py artifacts.py usage.py INTER-LICENSE LUCIDE-LICENSE MARKDOWN-IT-LICENSE "$app/"
 install -m 600 web/* "$app/web/"
 install -m 700 agents.py "$app/agents.py"
 ln -sfn "$app/agents.py" "$bin/orbit-submit"

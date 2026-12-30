@@ -232,6 +232,10 @@ def history(db, before=None):
 def main():
     os.umask(0o077)
     data = Path(os.environ.get("ORBIT_DATA", Path.home() / ".local/share/orbit"))
+    if len(sys.argv) == 3 and sys.argv[1] == "--hook":
+        from agent_hooks import run
+
+        return run(data, sys.argv[2])
     if sys.argv[1:] == ["--mcp"]:
         from agent_mcp import serve
 

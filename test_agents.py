@@ -159,3 +159,75 @@ class Intake(unittest.TestCase):
             older = agents.history(db, latest["older"])
             self.assertIsNone(older["older"])
             self.assertEqual([r["id"] for r in older["submissions"]], [3, 2, 1])
+
+    def test_completion_hooks(self):
+        from agent_hooks import extract
+
+        event = {
+            "hook_event_name": "Stop",
+            "cwd": "/work/app",
+            "last_assistant_message": "Private discussion\nBlocker: none\n**Tests:** 12 passed\n- Failed approach: Retrying\nDecision: secret key\n```\nBlocker: ignored\n```",
+        }
+        self.assertEqual(
+            extract(event, "Claude"),
+            {
+                "project": "app",
+                "agent": "Claude",
+                "tests": "12 passed",
+                "failed": "Retrying",
+                "summary": "12 passed",
+            },
+        )
+        self.assertFalse(
+            extract(
+                {"hook_event_name": "Stop", "last_assistant_message": "Just chatting"},
+                "Claude",
+            )
+        )
+        for agent in ["Gemini", "Codex", "Claude"]:
+            payload = (
+                {
+                    "hook_event_name": "AfterAgent",
+                    "prompt_response": "Experiment: faster",
+                }
+                if agent == "Gemini"
+                else event
+            )
+            proc = subprocess.run(
+                ["./agents.py", "--hook", agent],
+                input=json.dumps(payload),
+                text=True,
+                capture_output=True,
+                check=True,
+            )
+            self.assertEqual(proc.stdout, "{}\n")
+        with closing(orbit.database()) as db:
+            self.assertEqual(len(agents.history(db)["submissions"]), 2)
+
+    def test_configure_preserves_other_hooks_and_shared_files(self):
+        from connect_agents import CLIENTS, RULE, configure
+
+        binary = self.data / ".local/bin/orbit-submit"
+        binary.parent.mkdir(parents=True)
+        binary.symlink_to(Path("agents.py").resolve())
+        original = {
+            "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "other"}]}]},
+            "other": 1,
+        }
+        shared = self.data / "shared.md"
+        shared.write_text("Keep this\n")
+        for _, settings, _, instructions in CLIENTS:
+            config = self.data / settings
+            config.parent.mkdir()
+            config.write_text(json.dumps(original))
+            (self.data / instructions).symlink_to(shared)
+        configure(self.data)
+        configure(self.data)
+        self.assertEqual(shared.read_text().count(RULE), 1)
+        for _, settings, event, _ in CLIENTS:
+            entries = json.loads((self.data / settings).read_text())["hooks"][event]
+            self.assertEqual(sum("orbit-submit" in str(e) for e in entries), 1)
+        configure(self.data, remove=True)
+        self.assertEqual(shared.read_text(), "Keep this\n")
+        for _, settings, _, _ in CLIENTS:
+            self.assertEqual(json.loads((self.data / settings).read_text()), original)
