@@ -212,7 +212,7 @@ GPU readings depend on Linux DRM exposing `gpu_busy_percent`.
 
 ```bash
 python3 -m unittest
-uvx ruff check *.py guard
+uvx ruff check . guard
 node --check web/app.js
 node --check web/artifacts.js
 node --check web/agents.js
@@ -220,7 +220,7 @@ node --check web/chat.js
 bash -n install.sh
 ```
 
-With Playwright available to Node, run `node test_agents.cjs` for the isolated agent workflow and `node test_views.cjs` against a running instance.
+With Playwright available to Node, run `node tests/test_agents.cjs` for the isolated agent workflow and `node tests/test_views.cjs` against a running instance.
 For a disposable instance, set `ORBIT_PORT` to a free port and `ORBIT_DATA` to a private temporary directory before starting `python3 orbit.py`.
 
 </details>
