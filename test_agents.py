@@ -89,3 +89,60 @@ class Intake(unittest.TestCase):
         self.assertEqual(result.stdout, "Saved 1\n")
         with closing(orbit.database()) as db:
             self.assertEqual(agents.recent(db)[0]["summary"], "Done")
+
+    def test_stdio(self):
+        messages = [
+            {
+                "id": 1,
+                "method": "initialize",
+                "params": {"protocolVersion": "2025-06-18"},
+            },
+            {"method": "notifications/initialized"},
+            {"id": 2, "method": "tools/list"},
+            {
+                "id": 3,
+                "method": "tools/call",
+                "params": {
+                    "name": "submit",
+                    "arguments": {"summary": "Done", "files": ["evidence.md"]},
+                },
+            },
+            {
+                "id": 4,
+                "method": "tools/call",
+                "params": {
+                    "name": "submit",
+                    "arguments": {
+                        "summary": "Unsafe",
+                        "files": [str(Path("README.md").resolve())],
+                    },
+                },
+            },
+            {
+                "id": 5,
+                "method": "tools/call",
+                "params": {
+                    "name": "submit",
+                    "arguments": {"summary": "Bad", "files": "oops"},
+                },
+            },
+            {"id": 6, "method": "ping"},
+        ]
+        payload = "".join(json.dumps({"jsonrpc": "2.0", **m}) + "\n" for m in messages)
+        proc = subprocess.run(
+            [str(Path("agents.py").resolve()), "--mcp"],
+            input=payload,
+            text=True,
+            cwd=self.data,
+            capture_output=True,
+            check=True,
+        )
+        result = [json.loads(line)["result"] for line in proc.stdout.splitlines()]
+        self.assertEqual(result[0]["protocolVersion"], "2025-06-18")
+        self.assertEqual([t["name"] for t in result[1]["tools"]], ["submit"])
+        self.assertEqual(result[2]["content"], [{"type": "text", "text": "Saved 1"}])
+        self.assertTrue(result[3]["isError"])
+        self.assertTrue(result[4]["isError"])
+        self.assertEqual(result[5], {})
+        with closing(orbit.database()) as db:
+            self.assertEqual(len(agents.recent(db)), 1)

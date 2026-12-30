@@ -82,6 +82,8 @@ def stage_file(name, folder, remaining, confined):
     with os.fdopen(
         os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb"
     ) as src:
+        if confined and Path(f"/proc/self/fd/{src.fileno()}").resolve() != target:
+            raise ValueError("File path changed during submission")
         info = os.fstat(src.fileno())
         limit = min(
             remaining,
@@ -217,6 +219,10 @@ def recent(db):
 def main():
     os.umask(0o077)
     data = Path(os.environ.get("ORBIT_DATA", Path.home() / ".local/share/orbit"))
+    if sys.argv[1:] == ["--mcp"]:
+        from agent_mcp import serve
+
+        return serve(data)
     parser = argparse.ArgumentParser(
         description="Save one local Orbit result. With no flags, read a JSON object from stdin."
     )
