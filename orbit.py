@@ -5,16 +5,11 @@ import json
 import os
 import re
 import secrets
-import sqlite3
 import subprocess
-import sys
-import threading
-import time
-from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from lia import artifacts, chat, sources, storage
+from lia import artifacts, chat, sources, storage, sync
 from lia.sources import CONFIG
 
 ROOT = Path(__file__).resolve().parent
@@ -28,12 +23,7 @@ MIME = {
     "woff2": "font/woff2",
     "png": "image/png",
 }
-CACHE = {}
-SYNC = {}
-LOCK = threading.Lock()
-LOADING = set()
 LOCAL = artifacts.local_files(CONFIG)
-REMOTE = {}
 FILES = {"/" + f.name: f for f in (ROOT / "web").iterdir() if f.suffix[1:] in MIME}
 FILES["/"] = ROOT / "web/index.html"
 if CONFIG.get("screenshots"):
@@ -43,86 +33,27 @@ if CONFIG.get("screenshots"):
     )
 
 
-def usage():
-    return json.loads(sources.command(sys.executable, "-m", "lia.usage", cwd=ROOT))
-
-
-def load(name, fn):
-    try:
-        value = fn()
-        if name in GITHUB:
-            files = artifacts.index(value)
-        json.dumps(value, allow_nan=False)
-        with LOCK:
-            if name in GITHUB:
-                REMOTE[name] = files
-            CACHE[name] = value
-            SYNC[name] = {"attempt": time.time(), "at": time.time() * 1000}
-    except (
-        OSError,
-        sqlite3.Error,
-        ValueError,
-        KeyError,
-        IndexError,
-        TypeError,
-        subprocess.SubprocessError,
-    ) as e:
-        with LOCK:
-            SYNC[name] = {**SYNC.get(name, {}), "error": type(e).__name__}
-    finally:
-        with LOCK:
-            LOADING.discard(name)
-
-
-GITHUB = {
-    "github:" + login: partial(sources.github, login)
-    for login in CONFIG.get("github_profiles", [])
-} or {"github": sources.github}
-
-
-def refresh(force=False):
-    with LOCK:
-        for name, fn, ttl in [
-            ("projects", sources.projects, 20),
-            ("research", sources.research, 120),
-            ("usage", usage, 300),
-            *((key, fetch, 300) for key, fetch in GITHUB.items()),
-            ("plane", sources.plane, 300),
-        ]:
-            if name not in LOADING and time.time() - SYNC.get(name, {}).get(
-                "attempt", 0
-            ) >= (8 if force else ttl):
-                SYNC[name] = {**SYNC.get(name, {}), "attempt": time.time()}
-                LOADING.add(name)
-                threading.Thread(target=load, args=(name, fn), daemon=True).start()
-
-
 def state():
-    refresh()
-    records = storage.records()
-    with LOCK:
-        return {
-            **{k: v for k, v in CACHE.items() if k not in GITHUB},
-            "github": [pr for key in GITHUB for pr in CACHE.get(key, [])],
-            "sync": SYNC.copy(),
-            "loading": list(LOADING),
-            **records,
-            "profile": {
-                k: CONFIG[k]
-                for k in (
-                    "name",
-                    "colab",
-                    "research_name",
-                    "report",
-                    "workspace",
-                    "project_id",
-                )
-                if k in CONFIG
-            },
-            "machine": sources.machine(),
-            "artifacts": [{"id": k, "name": v.name} for k, v in LOCAL.items()],
-            "shots": [p for p in sorted(FILES) if p.startswith("/evidence/")],
-        }
+    sync.refresh()
+    return {
+        **storage.records(),
+        **sync.snapshot(),
+        "profile": {
+            k: CONFIG[k]
+            for k in (
+                "name",
+                "colab",
+                "research_name",
+                "report",
+                "workspace",
+                "project_id",
+            )
+            if k in CONFIG
+        },
+        "machine": sources.machine(),
+        "artifacts": [{"id": k, "name": v.name} for k, v in LOCAL.items()],
+        "shots": [p for p in sorted(FILES) if p.startswith("/evidence/")],
+    }
 
 
 def same_user(client, port):
@@ -188,10 +119,7 @@ class Handler(BaseHTTPRequestHandler):
                 path = LOCAL[key]
                 ext = artifacts.extension(path.name)
             else:
-                with LOCK:
-                    remote = next(
-                        (files[key] for files in REMOTE.values() if key in files), None
-                    )
+                remote = sync.remote_file(key)
                 if not remote:
                     return self.send_error(404)
                 ext = artifacts.extension(remote[2])
@@ -315,7 +243,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/save":
                 return self.reply(storage.save(payload))
             if self.path == "/api/refresh":
-                refresh(True)
+                sync.refresh(True)
                 return self.reply(state())
             if self.path == "/api/resolve":
                 storage.resolve(payload["id"])
@@ -334,5 +262,5 @@ if __name__ == "__main__":
     os.umask(0o077)
     storage.init()
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
-    refresh()
+    sync.refresh()
     server.serve_forever()

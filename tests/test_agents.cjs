@@ -17,9 +17,9 @@ const { chromium } = require("playwright");
       `
 import orbit
 orbit.storage.init()
-orbit.refresh=lambda *args: None
-orbit.CACHE["projects"]={"projects":{"Demo":[{"title":"Example","link":"t3-thread://v2/local/example","updated":"2026-01-01","status":"completed"}]}}
-orbit.CACHE["plane"]=[{"ticket":"TASK-7","title":"Check login","state":"Todo"}]
+orbit.sync.refresh=lambda *args: None
+orbit.sync.CACHE["projects"]={"projects":{"Demo":[{"title":"Example","link":"t3-thread://v2/local/example","updated":"2026-01-01","status":"completed"}]}}
+orbit.sync.CACHE["plane"]=[{"ticket":"TASK-7","title":"Check login","state":"Todo"}]
 server=orbit.ThreadingHTTPServer(("127.0.0.1",0),orbit.Handler)
 orbit.PORT=server.server_port
 orbit.HOST="127.0.0.1:"+str(orbit.PORT)

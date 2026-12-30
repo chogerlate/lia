@@ -24,7 +24,7 @@ class Install(unittest.TestCase):
                     "-c",
                     (
                         "import orbit, os; orbit.storage.init(); os.chdir(os.environ['HOME']); "
-                        "assert orbit.usage() == {'rows': [], 'unpriced': []}"
+                        "assert orbit.sync.usage() == {'rows': [], 'unpriced': []}"
                     ),
                 ],
                 cwd=app,
