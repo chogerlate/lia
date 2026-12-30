@@ -15,6 +15,7 @@ from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import agents
 import artifacts
 import sources
 from sources import CONFIG
@@ -108,6 +109,7 @@ def database():
 def init():
     DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
     with closing(database()) as db:
+        agents.init(db)
         db.execute(
             "CREATE TABLE IF NOT EXISTS items(id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT NOT NULL, images TEXT NOT NULL, version INTEGER NOT NULL)"
         )
@@ -165,6 +167,7 @@ def save(item):
 def state():
     refresh()
     with closing(database()) as db:
+        submissions = agents.recent(db)
         rows = [
             {**json.loads(data), "id": key, "version": version}
             for key, data, version in db.execute(
@@ -178,6 +181,7 @@ def state():
             "sync": SYNC.copy(),
             "loading": list(LOADING),
             "items": rows,
+            "submissions": submissions,
             "profile": {
                 k: CONFIG[k]
                 for k in (
@@ -249,7 +253,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def artifact(self, key, mode):
         try:
-            if "." in key:
+            if key.startswith("agent-"):
+                path = DATA / "evidence" / key
+                ext = artifacts.extension(key)
+            elif "." in key:
                 path = artifacts.ROOT / key
                 ext = artifacts.extension(key)
             elif key in LOCAL:
@@ -323,7 +330,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed():
             return self.send_error(403)
         match = re.fullmatch(
-            r"/artifact/([0-9a-f]{32}(?:\.[a-z0-9]+)?)(?:/(pages|page/[1-9][0-9]{0,5}|image|video))?",
+            r"/artifact/((?:agent-)?[0-9a-f]{32}(?:\.[a-z0-9]+)?)(?:/(pages|page/[1-9][0-9]{0,5}|image|video))?",
             self.path,
         )
         if match:
@@ -377,6 +384,14 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/refresh":
                 refresh(True)
                 return self.reply(state())
+            if self.path == "/api/resolve":
+                with closing(database()) as db, db:
+                    if not db.execute(
+                        "UPDATE submissions SET blocked=0 WHERE id=? AND blocked=1",
+                        (int(payload["id"]),),
+                    ).rowcount:
+                        raise ValueError
+                return self.reply(True)
             if self.path == "/api/delete":
                 with closing(database()) as db, db:
                     changed = db.execute(

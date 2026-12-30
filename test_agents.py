@@ -1,0 +1,91 @@
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from pathlib import Path
+from unittest.mock import patch
+
+import agents
+import orbit
+
+
+class Intake(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.data = Path(temp.name)
+        self.enterContext(patch.object(orbit, "DATA", self.data))
+        self.enterContext(
+            patch.dict(
+                os.environ, ORBIT_DATA=str(self.data), T3CODE_THREAD_ID="test-thread"
+            )
+        )
+        orbit.init()
+        self.file = self.data / "evidence.md"
+        self.file.write_text("# Proof")
+        self.payload = {
+            "summary": "Checked login",
+            "agent": "Example",
+            "project": "TASK-7",
+            "pr": "https://github.com/team/project/pull/1",
+            "tests": "12 passed",
+            "failed": "Retrying hid an error",
+            "decision": "Show the error",
+            "experiment": "Latency fell",
+            "blocker": "Awaiting sign-off",
+            "files": [str(self.file)],
+        }
+
+    def test_concurrent_retries(self):
+        with ThreadPoolExecutor(4) as pool:
+            ids = list(
+                pool.map(lambda _: agents.submit(self.data, self.payload), range(6))
+            )
+        self.assertEqual(len(set(ids)), 1)
+        self.file.unlink()
+        with closing(orbit.database()) as db:
+            (run,) = agents.recent(db)
+            records = [json.loads(d) for (d,) in db.execute("SELECT data FROM items")]
+        self.assertTrue(run["blocked"])
+        self.assertEqual(run["thread"], "test-thread")
+        self.assertEqual(
+            [r["kind"] for r in records],
+            ["verification", "decision", "decision", "experiment"],
+        )
+        self.assertEqual(records[0]["status"], "Reported")
+        self.assertEqual(
+            (self.data / "evidence" / run["files"][0]["id"]).read_text(), "# Proof"
+        )
+        self.assertNotIn(str(self.data), json.dumps(run))
+
+    def test_reject_partial_submission(self):
+        link = self.data / "link.md"
+        link.symlink_to(self.file)
+        for bad in [
+            {"pr": "javascript:alert()"},
+            {"summary": " "},
+            {"files": "file"},
+            {"files": [str(self.file), str(link)]},
+            {"tests": 1},
+            {"unexpected": "a"},
+        ]:
+            with self.assertRaises(ValueError):
+                agents.submit(self.data, self.payload | bad)
+        with closing(orbit.database()) as db:
+            self.assertEqual(agents.recent(db), [])
+            self.assertEqual(db.execute("SELECT count(*) FROM items").fetchone()[0], 0)
+        self.assertEqual(list((self.data / "evidence").iterdir()), [])
+
+    def test_cli(self):
+        result = subprocess.run(
+            ["./agents.py", "--summary", "Done", "--file", str(self.file)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.stdout, "Saved 1\n")
+        with closing(orbit.database()) as db:
+            self.assertEqual(agents.recent(db)[0]["summary"], "Done")

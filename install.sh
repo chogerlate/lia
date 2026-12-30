@@ -10,6 +10,8 @@ umask 077
 mkdir -p "$app/web" "$bin" "$units" "$launchers"
 install -m 600 orbit.py sources.py artifacts.py usage.py INTER-LICENSE LUCIDE-LICENSE MARKDOWN-IT-LICENSE "$app/"
 install -m 600 web/* "$app/web/"
+install -m 700 agents.py "$app/agents.py"
+ln -sfn "$app/agents.py" "$bin/orbit-submit"
 install -m 700 guard "$app/guard"
 ln -sfn "$app/guard" "$bin/orbit-guard"
 cat > "$units/orbit.service" <<'UNIT'

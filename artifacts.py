@@ -56,7 +56,7 @@ def prune():
     used = 0
     files = []
     for f in ROOT.iterdir():
-        if not re.fullmatch("[a-f0-9]{32}(?:[.][a-z0-9]+)?", f.name):
+        if not re.fullmatch("(?:agent-)?[a-f0-9]{32}(?:[.][a-z0-9]+)?", f.name):
             continue
         try:
             info = f.stat()
