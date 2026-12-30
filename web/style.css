@@ -94,7 +94,6 @@ aside {
   display: flex;
   flex-direction: column;
   padding: 0 12px;
-  overflow: auto;
   z-index: 3;
 }
 .brand {
@@ -105,7 +104,7 @@ aside {
   font-size: 17px;
   font-weight: 650;
   letter-spacing: -0.4px;
-  padding: 10px 6px 9px;
+  padding: 12px 6px;
 }
 .brand img {
   width: 32px;
@@ -113,12 +112,17 @@ aside {
 }
 nav {
   flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  margin: 0 -6px;
+  padding: 5px 6px;
 }
 .navtitle {
   font-size: 12px;
   font-weight: 490;
   color: #85868e;
-  margin: 24px 10px 8px;
+  margin: 20px 10px 6px;
 }
 aside button:not(.icon) {
   width: 100%;
@@ -153,25 +157,9 @@ aside .selected:hover {
 .shortcut:last-child svg {
   color: #d4a36a;
 }
-.profile {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  border-top: 1px solid #1e1f21;
-  padding: 15px 8px;
-  margin-top: 10px;
-  color: var(--ink);
-}
-.avatar {
-  width: 23px;
-  height: 23px;
-  background: #555eaf;
-  display: grid;
-  place-items: center;
-  color: white;
-  border-radius: 50%;
-  font-size: 12px;
-  font-weight: 550;
+.rail-footer {
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
 }
 .dot {
   display: inline-block;
@@ -179,9 +167,6 @@ aside .selected:hover {
   height: 6px;
   border-radius: 50%;
   background: #56bc8b;
-}
-.profile .dot {
-  margin-left: auto;
 }
 .shell {
   margin: 7px 7px 7px var(--rail);
@@ -231,11 +216,6 @@ header .tools,
 .icon svg {
   width: 16px;
   height: 16px;
-}
-.compose {
-  background: #1e1f22;
-  border-radius: 50%;
-  color: var(--ink);
 }
 .notify:after {
   content: "";
@@ -762,17 +742,18 @@ code {
   body.compact {
     --rail: 76px;
   }
-  .compact .brand .tools,
-  .compact aside .name,
-  .compact .navtitle,
-  .compact .profile .dot {
+  .compact aside .name {
     display: none;
   }
-  .compact aside button {
+  .compact .navtitle {
+    font-size: 0;
+    border-top: 1px solid var(--line);
+    margin: 10px;
+  }
+  .compact aside button:not(.icon) {
     justify-content: center;
   }
-  .compact .brand,
-  .compact .profile {
+  .compact .brand {
     padding-left: 0;
     padding-right: 0;
     justify-content: center;

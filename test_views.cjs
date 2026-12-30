@@ -27,7 +27,7 @@ const { chromium } = require("playwright");
           items: [],
           sync: {},
           loading: [],
-          profile: {},
+          profile: { name: "Lia" },
           machine: { ram: [0, 1], swap: [0, 1], gpu: [0, 100], disk: [0, 1] },
           github: [pr("work", "org/service"), pr("personal", "me/app")],
           plane: [
@@ -43,6 +43,27 @@ const { chromium } = require("playwright");
       }),
     );
     await page.goto("http://127.0.0.1:" + (process.env.ORBIT_PORT || 8765));
+    const toggle = page.getByRole("button", { name: "Toggle navigation" });
+    const rail = page.locator("#rail");
+    await rail.locator(".brand").waitFor();
+    assert.equal(await rail.getByText("Lia", { exact: true }).count(), 1);
+    assert.equal(await rail.locator(".avatar, .dot").count(), 0);
+    assert.equal(await page.getByRole("button", { name: "Quick add" }).count(), 1);
+    await toggle.click();
+    assert.equal(await rail.locator(".brand .name").isVisible(), false);
+    await page.locator('#bar [data-act="search"]').click();
+    await page.locator('#result [data-act="new:"]').click();
+    assert.equal(await page.locator("#dialog-title").innerText(), "Quick add");
+    await page.keyboard.press("Escape");
+    await toggle.click();
+    await page.setViewportSize({ width: 390, height: 440 });
+    await toggle.click();
+    assert.equal(await page.locator('[data-act="search"]:visible').count(), 1);
+    const footer = await rail.getByRole("button", { name: "Connections" }).boundingBox();
+    assert.ok(footer.y + footer.height <= 440);
+    await rail.getByRole("button", { name: "Close navigation" }).click();
+    assert.equal(await rail.isVisible(), false);
+    await page.setViewportSize({ width: 1280, height: 720 });
     await page.locator('nav [data-act="go:engineering"]').click();
     assert.equal(await page.locator(".bucket").count(), 2);
     await page.getByLabel("Filter by Profile").selectOption("work");

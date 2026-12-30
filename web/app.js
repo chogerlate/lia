@@ -207,7 +207,6 @@ function navigation() {
       page === p ? "selected" : "",
       pages[p][0],
     );
-  const search = action("search", icon("search"), "icon", "Search workspace (Ctrl K)");
   const def = Object.keys(kinds).find((k) => kinds[k][1] === page);
   const shortcuts = groups
     .map(([name], i) =>
@@ -228,18 +227,26 @@ function navigation() {
       ),
     )
     .join("");
-  $("#rail").innerHTML =
-    `<div class="brand"><img src="/lia.svg" alt=""><span class="name">Lia</span><div class="push tools">${search}${action("new:", icon("square-pen"), "icon compose", "Quick add")}</div></div>
- <nav>${["home", "projects", "guard"].map(nav).join("")}<div class="navtitle">Workspace</div>${["engineering", "research", "decision", "report", "expense"].map(nav).join("")}${shortcuts ? '<div class="navtitle">Projects</div>' + shortcuts : ""}</nav>
- ${nav("settings")}<div class="profile"><span class="avatar">${esc((data.profile.name || "Local")[0])}</span><div class="name">${esc(data.profile.name || "Local")}</div><i class="dot"></i></div>`;
+  $("#rail").innerHTML = `
+    <div class="brand">
+      <img src="/lia.svg" alt=""><span class="name">Lia</span>
+      ${action("menu", icon("x"), "icon mobile push", "Close navigation")}
+    </div>
+    <nav aria-label="Main">
+      ${["home", "projects", "guard"].map(nav).join("")}
+      <div class="navtitle">Workspace</div>
+      ${["engineering", "research", "decision", "report", "expense"].map(nav).join("")}
+      ${shortcuts ? '<div class="navtitle">Shortcuts</div>' + shortcuts : ""}
+    </nav>
+    <div class="rail-footer">${nav("settings")}</div>`;
+  $("#rail .selected")?.setAttribute("aria-current", "page");
   $("#bar").innerHTML =
     action("menu", icon("panel-left"), "icon", "Toggle navigation") +
     '<span class="muted wide">Workspace</span>' +
     icon("chevron-right", "sep wide") +
     pages[page][0] +
-    '<div class="tools"><div class="mobile">' +
-    search +
-    "</div>" +
+    '<div class="tools">' +
+    action("search", icon("search"), "icon", "Search workspace (Ctrl K)") +
     action("refresh", icon("refresh-cw"), "icon wide", "Refresh sources") +
     action(
       "go:attention",
@@ -1138,6 +1145,7 @@ function search() {
     ) + '<div id="result"></div>',
   );
   const list = [
+    ["new:", "Quick add", "Workspace"],
     ...Object.entries(pages).map(([p, [n]]) => ["go:" + p, n, "Workspace"]),
     ...groups.flatMap(([n, ts], i) => ts.map((t) => ["group:" + i, t.title, n])),
     ...data.submissions.map((r) => ["submission:" + r.id, r.summary, r.agent, r]),
