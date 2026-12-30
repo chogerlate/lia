@@ -4,7 +4,7 @@ import json
 import sqlite3
 import sys
 
-from agents import FIELDS, MAX_FILES, submit
+from .submissions import FIELDS, MAX_FILES, submit
 
 VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 TOOL = {

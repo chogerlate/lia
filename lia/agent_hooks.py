@@ -9,7 +9,7 @@ import time
 from contextlib import closing
 from pathlib import Path
 
-from agents import FIELDS, PR, submit
+from .submissions import FIELDS, PR, submit
 
 LABEL = re.compile(
     r"^(summary|tests|decision|failed approach|experiment|blocker|blocked):\s+(.+)$",

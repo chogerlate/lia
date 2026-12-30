@@ -15,11 +15,8 @@ from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-import agents
-import artifacts
-import chat
-import sources
-from sources import CONFIG
+from lia import artifacts, chat, sources, submissions
+from lia.sources import CONFIG
 
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("ORBIT_DATA", Path.home() / ".local/share/orbit"))
@@ -50,7 +47,7 @@ if CONFIG.get("screenshots"):
 
 
 def usage():
-    return json.loads(sources.command(sys.executable, ROOT / "usage.py"))
+    return json.loads(sources.command(sys.executable, "-m", "lia.usage", cwd=ROOT))
 
 
 def load(name, fn):
@@ -110,7 +107,7 @@ def database():
 def init():
     DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
     with closing(database()) as db:
-        agents.init(db)
+        submissions.init(db)
         db.execute(
             "CREATE TABLE IF NOT EXISTS items(id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT NOT NULL, images TEXT NOT NULL, version INTEGER NOT NULL)"
         )
@@ -168,7 +165,7 @@ def save(item):
 def state():
     refresh()
     with closing(database()) as db:
-        history = agents.history(db)
+        history = submissions.history(db)
         rows = [
             {**json.loads(data), "id": key, "version": version}
             for key, data, version in db.execute(
@@ -341,7 +338,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(f.read_bytes(), MIME[f.suffix[1:]])
         if match := re.fullmatch("/api/runs/([1-9][0-9]{0,17})", self.path):
             with closing(database()) as db:
-                return self.reply(agents.history(db, int(match[1])))
+                return self.reply(submissions.history(db, int(match[1])))
         if self.path == "/api/state":
             return self.reply(state())
         if self.path == "/api/machine":

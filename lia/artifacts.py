@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 from urllib.parse import quote
 
-import sources
+from . import sources
 
 MAX_SIZE = 128 * 1024**2
 TEMP = tempfile.TemporaryDirectory(prefix="orbit-preview-", dir="/var/tmp")

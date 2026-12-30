@@ -29,9 +29,9 @@ CG = (
 )
 
 
-def command(*args, env=None):
+def command(*args, env=None, cwd=None):
     return subprocess.check_output(
-        args, stderr=subprocess.DEVNULL, timeout=18, text=True, env=env
+        args, stderr=subprocess.DEVNULL, timeout=18, text=True, env=env, cwd=cwd
     ).strip()
 
 

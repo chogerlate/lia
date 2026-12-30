@@ -4,8 +4,7 @@ from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 
-import artifacts
-import sources
+from lia import artifacts, sources
 
 
 class Artifacts(unittest.TestCase):

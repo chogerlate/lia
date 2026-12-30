@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
-import chat
+from lia import chat
 
 
 class Chat(unittest.TestCase):
@@ -37,8 +37,8 @@ class Chat(unittest.TestCase):
             with self.assertRaises(chat.ChatError):
                 chat.parse(json.dumps(self.reply | fields))
 
-    @patch("chat.subprocess.Popen")
-    @patch("chat.subprocess.run")
+    @patch("lia.chat.subprocess.Popen")
+    @patch("lia.chat.subprocess.run")
     def test_no_api_key_fallback(self, login, launch):
         login.return_value = subprocess.CompletedProcess(
             [], 0, b"Logged in using an API key"
@@ -48,8 +48,8 @@ class Chat(unittest.TestCase):
         launch.assert_not_called()
         self.assertFalse(chat.ACTIVE)
 
-    @patch("chat.subprocess.Popen")
-    @patch("chat.subprocess.run")
+    @patch("lia.chat.subprocess.Popen")
+    @patch("lia.chat.subprocess.run")
     def test_cancellation_during_sign_in(self, login, launch):
         def cancel(*args, **kwargs):
             self.assertFalse(chat.stop("another request"))
@@ -67,8 +67,8 @@ class Chat(unittest.TestCase):
         CODEX_API_KEY="unused",
         PLANE_API_KEY="unused",
     )
-    @patch("chat.subprocess.Popen")
-    @patch("chat.subprocess.run")
+    @patch("lia.chat.subprocess.Popen")
+    @patch("lia.chat.subprocess.run")
     def test_chatgpt_only_and_stdin(self, login, launch):
         login.return_value = subprocess.CompletedProcess(
             [], 0, b"Logged in using ChatGPT\n"

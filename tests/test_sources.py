@@ -1,11 +1,11 @@
 import unittest
 from unittest.mock import patch
 
-import sources
+from lia import sources
 
 
 class Sources(unittest.TestCase):
-    @patch("sources.command")
+    @patch.object(sources, "command")
     def test_profile_isolation(self, command):
         command.side_effect = [
             "test-only",
@@ -52,7 +52,7 @@ class Sources(unittest.TestCase):
             self.assertTrue(0 <= used <= total)
 
     def test_price(self):
-        from usage import price
+        from lia.usage import price
 
         self.assertEqual(
             price(

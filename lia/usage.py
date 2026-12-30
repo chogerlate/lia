@@ -4,7 +4,7 @@ import json
 from collections import defaultdict
 from datetime import datetime, timedelta
 
-from sources import T3
+from .sources import T3
 
 
 def price(counts, rates):
