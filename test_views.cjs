@@ -43,6 +43,46 @@ const { chromium } = require("playwright");
       }),
     );
     await page.goto("http://127.0.0.1:" + (process.env.ORBIT_PORT || 8765));
+    const messages = [];
+    await page.route("**/api/chat", (route) => {
+      messages.push(route.request().postDataJSON());
+      return route.fulfill({
+        json:
+          messages.length === 1
+            ? {
+                reply: "Review this draft <img src=x>",
+                action: "new_decision",
+                target: "Keep history",
+                project: "TASK-7",
+                notes: "Keep 30 days",
+              }
+            : { reply: "Open the ticket search.", action: "tickets", target: "TASK-7" },
+      });
+    });
+    await page.locator("#bar .ask").click();
+    const prompt = page.getByLabel("Message Lia");
+    await prompt.fill("Draft a decision");
+    await prompt.press("Enter");
+    await page.getByRole("button", { name: "Review decision" }).click();
+    assert.equal(messages[0].context, "");
+    assert.equal(await page.locator(".response img").count(), 0);
+    assert.equal(await page.locator("#modal input[name=title]").inputValue(), "Keep history");
+    assert.equal(await page.locator("#modal textarea[name=notes]").inputValue(), "Keep 30 days");
+    await page.keyboard.press("Escape");
+    await page.locator("#bar .ask").click();
+    await page.locator("#attach").click();
+    await prompt.fill("Find the ticket");
+    await page.locator("#send").click();
+    await page.getByRole("button", { name: "Open Plane · TASK-7" }).click();
+    assert.match(messages[1].context, /Command center/);
+    assert.deepEqual(messages[1].history, [["Draft a decision", "Review this draft <img src=x>"]]);
+    assert.equal(await page.getByLabel("Search plane tickets").inputValue(), "TASK-7");
+    await page.locator("#rows .work").click();
+    await page.locator("#modal .ask").click();
+    assert.match(await page.locator("#page-excerpt").inputValue(), /Ticket context/);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await page.locator('nav [data-act="go:home"]').click();
     const toggle = page.getByRole("button", { name: "Toggle navigation" });
     const rail = page.locator("#rail");
     await rail.locator(".brand").waitFor();

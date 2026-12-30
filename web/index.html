@@ -16,6 +16,7 @@
     <script defer src="/artifacts.js"></script>
     <script defer src="/agents.js"></script>
     <script defer src="/app.js"></script>
+    <script defer src="/chat.js"></script>
   </head>
   <body>
     <a href="#content" class="skip">Skip to content</a>
@@ -26,6 +27,25 @@
       <main tabindex="-1" id="content"><h1>Opening Lia…</h1></main>
     </div>
     <dialog id="modal" aria-labelledby="dialog-title"></dialog>
+    <dialog id="chat" aria-labelledby="chat-title">
+      <header>
+        <h2 id="chat-title">Ask Lia</h2>
+        <span class="count">ChatGPT via Codex</span>
+        <button id="new-chat" class="text push">New chat</button>
+        <button id="close-chat" class="icon" aria-label="Close chat"></button>
+      </header>
+      <section id="conversation" aria-label="Conversation" role="log"></section>
+      <div class="composer">
+        <div id="chat-error" class="err" role="alert"></div>
+        <textarea id="page-excerpt" aria-label="Page text to include" maxlength="3000" hidden></textarea>
+        <textarea id="message" aria-label="Message Lia" placeholder="Ask a question or describe a task…" maxlength="4000" rows="2" autofocus></textarea>
+        <div class="flex">
+          <button id="attach" class="text">Add current view</button>
+          <button id="send" class="primary push">Send</button>
+        </div>
+      </div>
+      <small class="chat-hint">Sends your message, recent chat and any attached text to ChatGPT.</small>
+    </dialog>
     <dialog id="viewer" aria-labelledby="file-title"></dialog>
     <input id="open-file" type="file" hidden />
     <div role="status" id="toast"></div>

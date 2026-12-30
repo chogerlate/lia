@@ -199,6 +199,8 @@ function prepare() {
   for (const [name, v] of Object.entries(data.sync))
     if (v.error) add("go:settings", "plug", "rose", label(name) + " sync failed", "Review connection");
 }
+const askButton = () =>
+  action("chat", icon("sparkles") + '<span class="wide">Ask Lia</span>', "ask", "Ask Lia");
 function navigation() {
   const nav = (p) =>
     action(
@@ -244,8 +246,9 @@ function navigation() {
     action("menu", icon("panel-left"), "icon", "Toggle navigation") +
     '<span class="muted wide">Workspace</span>' +
     icon("chevron-right", "sep wide") +
-    pages[page][0] +
+    '<span class="ell">' + pages[page][0] + '</span>' +
     '<div class="tools">' +
+    askButton() +
     action("search", icon("search"), "icon", "Search workspace (Ctrl K)") +
     action("refresh", icon("refresh-cw"), "icon wide", "Refresh sources") +
     action(
@@ -945,7 +948,7 @@ function render() {
     report: "Review artifacts and build reports from test evidence",
     research: "Experiments, notebooks and datasets",
     expense: "Model estimates and logged infrastructure costs",
-    settings: "Read-only integrations · Data stays on this machine",
+    settings: "Read-only integrations · Local storage",
     attention: "Resource pressure, blockers and reviews",
   };
   const views = {
@@ -1003,6 +1006,7 @@ function show(title, body) {
     "</div>" +
     body +
     '<p class="err pad" role="alert"></p>';
+  if ($("#modal .work-detail")) $("#modal [data-act=close]").insertAdjacentHTML("beforebegin", askButton());
   if (!modal.open) modal.showModal();
   else modal.querySelector("[data-act=close]").focus();
   modal.scrollTop = 0;
@@ -1255,6 +1259,9 @@ async function handle(act) {
   const [a, b, c] = act.split(":"),
     x = data.items.find((x) => x.id === +b);
   switch (a) {
+    case "chat":
+      openChat();
+      break;
     case "submission":
       submission(data.submissions.find((r) => r.id === +b));
       break;
@@ -1491,7 +1498,7 @@ document.addEventListener("click", (e) => {
 document.addEventListener("keydown", (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
     e.preventDefault();
-    if (!modal.open && !viewer.open) search();
+    if (!modal.open && !viewer.open && !$("#chat").open) search();
   }
   if (e.key === "Escape" && document.body.classList.contains("open")) {
     document.body.classList.remove("open");

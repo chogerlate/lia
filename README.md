@@ -44,6 +44,25 @@ lia
 Open **Lia** from the app menu or visit [127.0.0.1:8765](http://127.0.0.1:8765) while the service is running.
 If your shell can’t find the launcher, run `~/.local/bin/lia`.
 
+## Ask Lia
+
+Open **Ask Lia** in the header to chat without leaving the workspace.
+Try “Show open PRs” or “Draft a decision for TASK-42 to retry uploads once.”
+Select the suggested view or review the draft and save it in Lia.
+Chat cannot run shell commands on your behalf or change GitHub or Plane records.
+
+The optional composer uses the local `codex` CLI signed in with [ChatGPT](https://developers.openai.com/codex/auth).
+Run `codex login status` to check your sign-in.
+It uses your ChatGPT allowance and refuses API-key sessions.
+Lia starts a read-only, ephemeral Codex process for each message, with one request at a time.
+
+The tab remembers up to 20 exchanges.
+Each request sends your message and up to four recent exchanges, capped at 1,200 characters per message.
+**Add current view** includes up to 3,000 characters of page text.
+Opening chat from a PR, ticket or agent result preselects that view.
+Review, edit or remove the excerpt before sending.
+Use **New chat** to clear the conversation.
+
 ## Connect your agents
 
 From the checkout, run `python3 connect_agents.py` to add one short instruction and a completion hook to existing Codex, Claude Code and Gemini CLI configuration folders.
@@ -195,6 +214,7 @@ uvx ruff check *.py guard
 node --check web/app.js
 node --check web/artifacts.js
 node --check web/agents.js
+node --check web/chat.js
 bash -n install.sh
 ```
 
