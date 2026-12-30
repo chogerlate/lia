@@ -378,14 +378,41 @@ const record = (x) =>
     x.kind === "expense" ? money(Number(x.amount)) : pill(x.status || "Saved"),
   );
 const activePR = (p) => ["open", "draft"].includes(p.state);
+function prContext(p) {
+  return [p.profile ? "@" + p.profile : "T3 snapshot", p.repo, "#" + p.number]
+    .filter(Boolean)
+    .join("  /  ");
+}
+function workRow(act, context, title, snippet, meta, status) {
+  return action(
+    act,
+    `<span class="work-head"><span class="context">${esc(context)}</span>${status}</span>
+    <strong>${esc(title)}</strong>
+    ${snippet ? '<span class="snippet">' + esc(snippet) + "</span>" : ""}
+    <small>${esc(meta)}</small>`,
+    "row work",
+  );
+}
 function prRow(p) {
-  const title = clean(p.title);
-  return row(
+  return workRow(
     "pr:" + prList.indexOf(p),
-    tile("git-pull-request", p.state === "merged" ? "teal" : "slate"),
-    label(title),
-    ["#" + p.number, p.ticket, p.state, ago(p.updated)].filter(Boolean).join(" · "),
+    prContext(p),
+    label(clean(p.title)) || p.title,
+    p.preview,
+    [p.ticket, label(p.state || "unknown"), ago(p.updated)].filter(Boolean).join(" · "),
     pill(p.ci ? "CI " + p.ci : "No checks"),
+  );
+}
+function ticketRow(t) {
+  return workRow(
+    "ticket:" + t.ticket,
+    t.ticket,
+    t.title,
+    t.preview,
+    [label(t.priority || "none") + " priority", t.mine ? "Assigned to you" : "", ago(t.updated)]
+      .filter(Boolean)
+      .join(" · "),
+    pill(t.state),
   );
 }
 function home() {
@@ -401,6 +428,11 @@ function home() {
     ) +
     '</div><div class="stack">' +
     attention(true) +
+    card(
+      "Plane tickets",
+      (data.plane || []).slice(0, 3).map(ticketRow).join("") || empty("No tickets synced."),
+      more("engineering:Plane"),
+    ) +
     chart(true) +
     "</div></div>"
   );
@@ -447,17 +479,7 @@ function engineering() {
       bar +
       card(
         "Latest Plane tickets " + count(issues.length),
-        issues
-          .map((p) =>
-            row(
-              "ticket:" + p.ticket,
-              tile("layers"),
-              p.title,
-              p.ticket + " · " + p.priority + (p.mine ? " · Assigned to you" : ""),
-              pill(p.state),
-            ),
-          )
-          .join("") || empty("No Plane tickets synced."),
+        issues.map(ticketRow).join("") || empty("No Plane tickets synced."),
         link(
           data.profile.project_id
             ? `https://app.plane.so/${data.profile.workspace}/projects/${data.profile.project_id}/issues/`
@@ -593,7 +615,11 @@ function settings() {
     "Data sources",
     Object.entries({
       projects: "T3 projects and linked PRs",
-      github: "GitHub · 40 recent authored PRs",
+      ...Object.fromEntries(
+        Object.keys(data.sync)
+          .filter((k) => k === "github" || k.startsWith("github:"))
+          .map((k) => [k, "GitHub · " + (k.split(":")[1] || "Active account")]),
+      ),
       plane: "Plane · 100 recent tickets",
       research: "Research and decision log",
       usage: "T3 usage and model rates",
@@ -718,6 +744,7 @@ function show(title, body) {
     body +
     '<p class="err pad" role="alert"></p>';
   if (!modal.open) modal.showModal();
+  else modal.querySelector("[data-act=close]").focus();
   modal.scrollTop = 0;
 }
 const field = (k, title, type = "text", opts = "") =>
@@ -860,8 +887,8 @@ function search() {
     ...Object.entries(pages).map(([p, [n]]) => ["go:" + p, n, "Workspace"]),
     ...groups.flatMap(([n, ts], i) => ts.map((t) => ["group:" + i, t.title, n])),
     ...data.items.map((x) => ["edit:" + x.id, x.title, kinds[x.kind][0], x]),
-    ...prList.map((p, i) => ["pr:" + i, p.title, "#" + p.number, p]),
-    ...(data.plane || []).map((x) => ["ticket:" + x.ticket, x.title, x.ticket]),
+    ...prList.map((p, i) => ["pr:" + i, p.title, prContext(p), p]),
+    ...(data.plane || []).map((x) => ["ticket:" + x.ticket, x.title, x.ticket, x]),
     ...(data.research?.decisions || []).map((x, i) => ["decision:" + i, x.decision, x.phase, x]),
     ...(data.research?.runs || []).map((x, i) => ["run:" + i, x.title, x.model]),
   ];
@@ -912,17 +939,40 @@ function pr(i) {
   show(
     "Pull request #" + p.number,
     pad(
-      prose(p.title) +
+      '<div class="work-detail"><small class="context">' +
+        esc(prContext(p)) +
+        "</small><h3>" +
+        esc(p.title) +
+        "</h3>" +
         '<div class="legend">' +
         pill(p.state) +
         pill("CI " + (p.ci || "unknown")) +
+        (p.review ? pill(p.review.toLowerCase().replaceAll("_", " ")) : "") +
         "</div>" +
-        (p.ticket ? ticketLink(p.ticket) + " " + esc(issue?.state) : "") +
-        "<br><br>" +
-        prose(deployment) +
-        "<br>" +
-        link(p.url, "Open GitHub " + icon("arrow-up-right")),
+        prose(
+          p.preview == null
+            ? "Only the T3 snapshot is available."
+            : p.preview || "No description provided.",
+        ) +
+        (p.head ? "<small>" + esc(p.head) + " → " + esc(p.base) + "</small>" : "") +
+        (p.files != null
+          ? "<small>" +
+            esc(p.files) +
+            ' files changed · <span class="teal">+' +
+            esc(p.additions) +
+            '</span> · <span class="rose">−' +
+            esc(p.deletions) +
+            "</span></small>"
+          : "") +
+        "<small>" +
+        esc(deployment) +
+        "</small></div>" +
+        '<div class="legend">' +
+        link(p.url, "Open GitHub " + icon("arrow-up-right")) +
+        (p.ticket && data.profile.workspace ? ticketLink(p.ticket) : "") +
+        "</div>",
     ) +
+      (issue ? '<h3 class="section-label">Linked Plane ticket</h3>' + ticketRow(issue) : "") +
       logs.map(record).join("") +
       pad(
         action("verify:" + i, "Log verification", "primary") +
@@ -970,16 +1020,25 @@ async function handle(act) {
       show(
         b,
         pad(
-          prose(t.title) +
+          '<div class="work-detail"><h3>' +
+            esc(t.title) +
+            "</h3>" +
+            '<div class="legend">' +
+            pill(t.state) +
+            pill((t.priority || "none") + " priority") +
+            (t.mine ? "Assigned to you" : "") +
+            "</div>" +
+            prose(t.preview || "No description provided.") +
             "<small>Created " +
             date(t.created) +
             " · Updated " +
             date(t.updated) +
-            "</small><br>" +
-            pill(t.state) +
-            "<br><br>" +
+            "</small></div><br>" +
             ticketLink(b),
         ) +
+          (prList.some((p) => p.ticket === b)
+            ? '<h3 class="section-label">Linked pull requests</h3>'
+            : "") +
           prList
             .filter((p) => p.ticket === b)
             .map(prRow)

@@ -1063,3 +1063,77 @@ code {
     object-fit: contain;
   }
 }
+.row.work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  text-align: left;
+  padding: 15px 18px;
+}
+.work-head,
+.work-detail .legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.work-head {
+  justify-content: space-between;
+}
+.context {
+  font-size: 12px;
+  font-weight: 500;
+  color: #acb5fa;
+  overflow-wrap: anywhere;
+}
+.work strong,
+.snippet {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.work strong {
+  font-size: 14px;
+}
+.snippet {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #bbbcc4;
+}
+.work small {
+  margin: 0;
+  font-size: 11.5px;
+}
+.work-detail {
+  overflow-wrap: anywhere;
+}
+.work-detail h3 {
+  font-size: 16px;
+  line-height: 1.4;
+  margin: 6px 0;
+}
+.work-detail small {
+  margin-top: 7px;
+}
+.work-detail .prose {
+  margin: 12px 0;
+}
+.section-label {
+  padding: 12px 18px;
+  background: var(--base);
+  color: var(--muted);
+  font-size: 12px;
+}
+dialog:has(.work-detail) {
+  width: 625px;
+}
+dialog:has(.work-detail) .cardhead {
+  position: sticky;
+  top: 0;
+  background: inherit;
+  z-index: 1;
+}
+dialog .legend {
+  flex-wrap: wrap;
+}
