@@ -438,12 +438,12 @@ function prContext(p) {
     .join("  /  ");
 }
 function workRow(act, context, title, snippet, meta, status) {
+  const detail = [meta, snippet].filter(Boolean).join(" · ");
   return action(
     act,
-    `<span class="work-head"><span class="context">${esc(context)}</span>${status}</span>
-    <strong>${esc(title)}</strong>
-    ${snippet ? '<span class="snippet">' + esc(snippet) + "</span>" : ""}
-    ${meta ? "<small>" + esc(meta) + "</small>" : ""}`,
+    `<span class="main"><strong class="ell">${esc(title)}</strong>
+      <small class="ell"><span class="context">${esc(context)}</span>${detail ? " · " + esc(detail) : ""}</small>
+    </span>${status}`,
     "row work",
   );
 }
@@ -451,10 +451,10 @@ function prRow(p, compact = false) {
   const info = [p.ticket, label(p.state || "unknown"), ago(p.updated)].filter(Boolean).join(" · ");
   return workRow(
     "pr:" + prList.indexOf(p),
-    compact ? "#" + p.number + " · " + info : prContext(p),
+    compact ? "#" + p.number : prContext(p),
     label(clean(p.title)) || p.title,
     p.preview,
-    compact ? "" : info,
+    info,
     pill(p.ci ? "CI " + p.ci : "No checks"),
   );
 }
