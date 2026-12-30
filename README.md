@@ -1,92 +1,124 @@
-# Orbit
+<div align="center">
+  <img src="web/lia.svg" width="104" alt="Lia mascot">
+  <h1>Lia</h1>
+  <p><strong>See what your agents built and what still needs you.</strong></p>
+  <p>Review pull requests, replay demos and resolve blockers in one local workspace.</p>
+  <p>
+    <a href="#quick-start"><strong>Quick start</strong></a> ·
+    <a href="#connect-your-agents">Connect your agents</a> ·
+    <a href="#integrations">Integrations</a> ·
+    <a href="#configuration">Configuration</a>
+  </p>
+  <img src="docs/dashboard.png" width="100%" alt="Lia dashboard showing sample projects, agent results and work that needs attention">
+  <p><sub>Sample workspace · Linux · Python · SQLite</sub></p>
+</div>
 
-Orbit is a local Linux dashboard for project activity, machine health, engineering, research, decisions, reports and AI spending.
-It uses Python 3, SQLite and a browser.
+## Pick up where you left off
 
-## Installation
+Start with **Needs attention** to see what’s blocked.
+Open a result to check the tests, watch the recording or jump back to the original T3 thread.
 
-Run `./install.sh` to install or update this Linux user’s app menu entry, local systemd service and `orbit-guard` command.
-Open Orbit from the app menu or use `orbit` in a terminal.
-The launcher starts the service after login when needed.
-Stop it with `systemctl --user stop orbit`.
-The server listens on http://127.0.0.1:8765 and checks the connecting Linux user, host and write origin.
-Other processes running as this user have access.
-Local records and screenshots live in `~/.local/share/orbit/orbit.db`.
-They are private to your account and unencrypted.
-Reinstalling preserves this database.
+| When you want to… | Open | What you’ll find |
+| --- | --- | --- |
+| Review a change | **Engineering** | PRs grouped by profile and repository, CI checks, Plane tickets and deployment evidence |
+| Check an agent’s work | **Demo Studio** | Screenshots, videos, PDFs and Markdown, with a report you can edit and print |
+| Understand a tradeoff | **Decision Memory** | Decisions, rationale and approaches that already failed |
+| Compare experiments | **Research Lab** | Run histories, metrics, datasets and Colab notebooks |
+| Protect your workstation | **Machine Guardian** | Live RAM, swap, disk, GPU and agent memory readings |
+| Track costs | **AI Spending** | Estimated model costs alongside logged cloud and experiment charges |
 
-## Finding work
+Press <kbd>Ctrl</kbd> + <kbd>K</kbd> to search across the workspace.
+Each tab remembers its filters and grouping until you reset it or reload.
 
-Engineering groups pull requests by GitHub profile and repository.
-Open a PR to preview the description, branch, review, checks, change counts and linked Plane ticket.
-Select the linked ticket or PR to move between previews without leaving Orbit.
-The lists show excerpts from the last sync.
-T3-only snapshots may lack descriptions and profile data.
+## Quick start
 
-Search within a list, combine filters, or change Group by to split the results into collapsible sections.
-Each tab remembers its filters until you reset it or reload the page.
-Use Ctrl+K to search across the workspace.
+Use a Linux desktop with a systemd user session, Python 3.10+, `curl`, `xdg-open` and a modern browser.
 
-## Reviewing artifacts
+```bash
+git clone https://github.com/chogerlate/lia.git
+cd lia
+./install.sh
+lia
+```
 
-Choose **Demo Studio > Open file** for a one-time preview, or **Artifacts** to search and group local evidence and GitHub files.
-PR previews and their linked Plane tickets show supported GitHub file links from the PR description.
-Use the arrow keys to move between files and Escape to return.
-Select screenshots in a report to enlarge them.
+Open **Lia** from the app menu or visit [127.0.0.1:8765](http://127.0.0.1:8765) while the service is running.
+If your shell can’t find the launcher, run `~/.local/bin/lia`.
 
-- Images include PNG, JPEG, GIF, WebP, AVIF, BMP and TIFF.
-- Video includes MP4, M4V, WebM, MOV, MKV, AVI and OGV.
-  Browser playback supports seeking and falls back to local FFmpeg conversion if decoding fails.
-- PDFs render one page at a time with Poppler.
-- Markdown uses the bundled markdown-it 15.3.0 with raw HTML and external image loading disabled.
-  Markdown and plain text previews are limited to 1 MiB.
+## Connect your agents
 
-Install `pdfinfo`, `pdftoppm`, `ffmpeg`, `bwrap` and `prlimit` for local conversion.
-Conversion runs in a Linux sandbox without network access and requires unprivileged user namespaces.
-The file picker reads supported images, videos and text directly in your browser.
-Selected PDFs and files needing conversion go to the loopback service, up to 128 MiB each.
-GitHub downloads have the same limit and use the PR profile for same-repository GitHub blob and raw links only.
-Private GitHub files are fetched on demand.
-Temporary copies use a private directory, pruned to 256 MiB and one hour on writes and removed when the installed service stops.
-Add file paths to `media_files` to keep them listed between sessions.
+From the checkout, run `python3 connect_agents.py` to add one short instruction and a completion hook to existing Codex, Claude Code and Gemini CLI configuration folders.
+Start a new session and review the Lia command in `/hooks` if Codex asks you to trust it.
+The hooks pick up labeled lines such as `Tests:` and `Blocker:` in the final response.
+They ignore unlabeled conversation and never import the transcript.
+Attach files explicitly through the CLI or MCP tool.
+Use a Plane ticket key as the project and the full GitHub PR URL to link the result to both views.
+Run `python3 connect_agents.py --remove` to remove Lia’s additions.
 
-## Sources
+Try a local sample with this README attached for preview.
 
-- The project list uses unarchived user threads in the T3 v2 project index.
-  Select a project to resume a thread or save a decision.
-  Completion counts describe the latest runs, not the project's overall completion.
-- GitHub reads up to 40 recently updated authored PRs per profile, including checks and merge-commit deployments.
-  Set `github_profiles` to an array of signed-in GitHub.com usernames in the local config to sync accounts independently.
-  If omitted, Orbit uses the active gh account.
-  T3 supplies additional linked PR snapshots.
-  Deployment requires a GitHub deployment record or a manually logged verification.
-- Plane reads 100 recently updated tickets and their states through a configured Herdr profile or the PLANE_API_KEY environment variable.
-  PR titles and branches connect tickets by ticket number.
-  Both integrations are read-only.
-- Research Lab reads run histories, point cloud names and notebook filenames from the local research checkout.
-  Colab links target main and require access to that repository.
-  Record remote progress and results with Log Colab run.
-- Decision Memory reads a configured TSV decision log and saved decisions.
-  Use Ctrl+K to search.
-- Demo Studio can import local evidence or build a report from a PR.
-  Review screenshots for sensitive data before using Print / PDF.
-- Spending uses the local T3 v23 cache, Codex samples and model rates.
-  Estimates can omit unsampled, unpriced or newer usage and differ from invoices.
-  Enter cloud and experiment charges once to avoid double counting.
+```bash
+lia-submit --project TASK-42 --summary "Fixed the sign-in redirect" \
+  --tests "12 passed" --blocker "Needs a mobile review" --file README.md
+```
 
-The UI refreshes machine readings every five seconds while visible.
-Opening the workspace triggers read-only background refreshes of stale data, normally every five minutes for remote sources.
-The Connections page shows sync failures.
+Refresh Lia and open **Demo Studio → Agent results**.
+Select the result to inspect its evidence, resolve the blocker or draft a report.
+Agent test results start as **Reported** so you can verify them independently.
+The first page includes the latest 100 results and any older unresolved blockers.
 
-## Optional local configuration
+<details>
+<summary><strong>Use MCP or another CLI client</strong></summary>
 
-Save the settings you need in `~/.config/orbit/config.json` and restart with `systemctl --user restart orbit`.
-Keep tokens outside this file.
-Plane accepts a Herdr secret named `plane/<herdr_profile>` or an API key in the service environment.
+Register `lia-submit --mcp` as a stdio server named `lia` in your client.
+It exposes one write-only tool, `submit`, which returns a short receipt.
+For scripts, pipe the same JSON object to `lia-submit` without flags.
+
+| Field | Where it goes |
+| --- | --- |
+| `summary` | Command center and agent history |
+| `agent`, `project`, `pr` | Attribution, project or Plane ticket key, GitHub PR URL |
+| `tests`, `blocker` | Engineering verification and Needs attention |
+| `decision`, `failed`, `experiment` | Decision Memory and Research Lab |
+| `files` | Previewable copies in Demo Studio |
+
+Only `summary` is required.
+Send up to 12 owned files totaling 128 MiB per result using `files` or repeated `--file` flags.
+Point the MCP server at your project directory for workspace files, or place them in `~/.local/share/orbit/inbox/`.
+Identical submissions on the same UTC date share a receipt.
+Lia stores one copy of identical evidence per file extension.
+Keep secrets and full logs out of submissions.
+
+</details>
+
+## Integrations
+
+| Source | What Lia reads |
+| --- | --- |
+| **T3 Code** | Unarchived user threads, latest run status and linked PR snapshots from the local v2 index |
+| **GitHub** | Up to 40 recently updated PRs you authored per signed-in `gh` profile |
+| **Plane** | Up to 100 recently updated tickets, linked by ticket key in the PR title or branch |
+| **Research** | Local run files, notebook and dataset names, plus a TSV decision log |
+| **Usage** | T3’s local v23 cache, Codex samples and model rates |
+
+GitHub and Plane access is read-only.
+While Lia is open, remote sources normally refresh every five minutes and machine readings every five seconds.
+Check **Connections** for sync errors.
+Usage estimates can miss unpriced or unsampled activity and may differ from invoices.
+
+## Configuration
+
+<details>
+<summary><strong>Accounts, projects and evidence folders</strong></summary>
+
+Save only the settings you need in `~/.config/orbit/config.json`, then run `systemctl --user restart orbit`.
+Omit `github_profiles` to use the active GitHub CLI account.
+Keep tokens outside the file.
+Plane uses a Herdr secret named `plane/<herdr_profile>` or `PLANE_API_KEY` in the service environment.
 
 ```json
 {
   "name": "Local",
+  "github_profiles": ["your-github-login"],
   "workspace": "example",
   "project_id": "your-plane-project-id",
   "prefix": "TASK",
@@ -104,22 +136,69 @@ Plane accepts a Herdr secret named `plane/<herdr_profile>` or an API key in the 
 }
 ```
 
-Paths for runs and painted images are relative to the research directory.
+Run and painted image paths are relative to the research checkout.
 Each run directory contains `config.json` and `history.json`.
-Orbit also looks for `notebooks/*colab.ipynb`, `data/*.ply` and `docs/current-focus.md` there.
-Omit unused settings to leave optional imports empty.
+Lia also looks for `notebooks/*colab.ipynb`, `data/*.ply` and `docs/current-focus.md`.
+Colab links target the repository’s `main` branch.
 
-## Memory limits
+</details>
 
-Run `orbit-guard COMMAND [ARG...]` to place a new job and its children in a separate systemd scope with no swap and a 2 GiB maximum.
-The launcher reduces this cap when headroom is limited and refuses to start under severe pressure.
+<details>
+<summary><strong>Media previews and local conversion</strong></summary>
+
+Choose **Demo Studio → Open file** for a one-time preview.
+Use <kbd>←</kbd> and <kbd>→</kbd> to browse files and <kbd>Esc</kbd> to return.
+
+| Type | Supported formats |
+| --- | --- |
+| Images | PNG, JPEG, GIF, WebP, AVIF, BMP, TIFF |
+| Video | MP4, M4V, WebM, MOV, MKV, AVI, OGV |
+| Documents | PDF, Markdown and plain text |
+
+Install Poppler’s `pdfinfo` and `pdftoppm`, FFmpeg, Bubblewrap and `prlimit` for PDF pages and media conversion.
+Conversion runs without network access and requires unprivileged user namespaces.
+Markdown uses bundled markdown-it with raw HTML and external images disabled.
+Text and Markdown previews are limited to 1 MiB.
+
+The browser opens supported local images, video and text directly.
+Selected PDFs and files needing conversion go to the loopback service, up to 128 MiB each.
+GitHub previews fetch same-repository blob and raw links from the PR description on demand with the same size limit.
+Temporary copies are pruned to 256 MiB and one hour on writes and removed when the installed service stops.
+
+</details>
+
+<details>
+<summary><strong>Local storage, privacy and resource limits</strong></summary>
+
+Lia keeps the original `orbit.service`, command aliases and storage paths so existing installs retain their data.
+Run `./install.sh` to update or `systemctl --user stop orbit` to stop the service.
+
+Records and submitted files live unencrypted in `~/.local/share/orbit/orbit.db` and `~/.local/share/orbit/evidence/`.
+The loopback server checks the connecting Linux user, host and write origin.
+Other processes running as your user can access Lia.
+Review screenshots for sensitive data before exporting a PDF.
+
+Use `lia-guard COMMAND [ARG...]` to run a new job and its children in a systemd scope with no swap and at most 2 GiB of RAM.
+The cap falls with available memory and the launcher refuses to start under severe pressure.
 Exceeding the cap can terminate the job.
 Existing T3 jobs keep their own shared limits.
-Orbit displays the first GPU exporting gpu_busy_percent via Linux DRM.
+GPU readings depend on Linux DRM exposing `gpu_busy_percent`.
 
-## Checks
+</details>
 
-Run `python3 -m unittest`, `uvx ruff check *.py guard`, `node --check web/app.js`, `node --check web/artifacts.js` and `bash -n install.sh`.
-For a disposable local instance, set ORBIT_PORT to a free port and ORBIT_DATA to a private temporary folder before running `python3 orbit.py`.
+<details>
+<summary><strong>Development checks</strong></summary>
 
-With Playwright available to Node and Orbit running, `node test_views.cjs` checks list filters, linked previews and artifact navigation using synthetic data.
+```bash
+python3 -m unittest
+uvx ruff check *.py guard
+node --check web/app.js
+node --check web/artifacts.js
+node --check web/agents.js
+bash -n install.sh
+```
+
+With Playwright available to Node, run `node test_agents.cjs` for the isolated agent workflow and `node test_views.cjs` against a running instance.
+For a disposable instance, set `ORBIT_PORT` to a free port and `ORBIT_DATA` to a private temporary directory before starting `python3 orbit.py`.
+
+</details>
