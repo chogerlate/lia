@@ -1,0 +1,50 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+app="$HOME/.local/share/orbit/app"
+bin="$HOME/.local/bin"
+units="$HOME/.config/systemd/user"
+launchers="$HOME/.local/share/applications"
+umask 077
+mkdir -p "$app/web" "$bin" "$units" "$launchers"
+install -m 600 orbit.py sources.py usage.py INTER-LICENSE LUCIDE-LICENSE "$app/"
+install -m 600 web/* "$app/web/"
+install -m 700 guard "$app/guard"
+ln -sfn "$app/guard" "$bin/orbit-guard"
+cat > "$units/orbit.service" <<'UNIT'
+[Unit]
+Description=Orbit local workspace
+
+[Service]
+Environment=PATH=%h/.local/bin:/usr/bin
+ExecStart=/usr/bin/python3 %h/.local/share/orbit/app/orbit.py
+Restart=on-failure
+RestartSec=4
+MemoryMax=256M
+MemorySwapMax=0
+NoNewPrivileges=true
+UMask=0077
+UNIT
+cat > "$bin/orbit" <<'LAUNCH'
+#!/bin/bash
+set -eu
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+systemctl --user start orbit.service
+url=http://127.0.0.1:8765/
+curl -fsS --retry-connrefused --retry 3 --retry-delay 1 "$url" >/dev/null
+exec xdg-open "$url"
+LAUNCH
+chmod 700 "$bin/orbit"
+cat > "$launchers/orbit.desktop" <<ENTRY
+[Desktop Entry]
+Type=Application
+Name=Orbit
+Comment=Open your local command center
+Exec="$bin/orbit"
+Icon=$app/web/orbit.svg
+Categories=Development;
+Terminal=false
+ENTRY
+systemctl --user daemon-reload
+systemctl --user restart orbit.service

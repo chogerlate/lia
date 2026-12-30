@@ -1,0 +1,41 @@
+#!/usr/bin/python3
+"""Run a command in a separate memory-limited scope."""
+
+import os
+import sys
+
+from sources import machine
+
+
+def budget(m):
+    used, total = m["ram"]
+    swap, size = m["swap"]
+    if (size and swap >= size * 0.85) or m["disk"][1] - m["disk"][0] < 2 * 1024**3:
+        return 0
+    return min(2048, (total - used) // 1024**2 - 2048)
+
+
+if __name__ == "__main__":
+    cap = budget(machine())
+    if len(sys.argv) < 2:
+        sys.exit("Usage: orbit-guard COMMAND [ARG...]")
+    if cap < 256:
+        sys.exit("Low headroom. Run on Colab or free memory and disk first.")
+    os.environ.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+    os.execvp(
+        "systemd-run",
+        [
+            "systemd-run",
+            "--user",
+            "--scope",
+            "--quiet",
+            "-p",
+            f"MemoryHigh={cap * 3 // 4}M",
+            "-p",
+            f"MemoryMax={cap}M",
+            "-p",
+            "MemorySwapMax=0",
+            "--",
+            *sys.argv[1:],
+        ],
+    )
