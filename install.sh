@@ -8,7 +8,7 @@ units="$HOME/.config/systemd/user"
 launchers="$HOME/.local/share/applications"
 umask 077
 mkdir -p "$app/web" "$bin" "$units" "$launchers"
-install -m 600 orbit.py sources.py usage.py INTER-LICENSE LUCIDE-LICENSE "$app/"
+install -m 600 orbit.py sources.py artifacts.py usage.py INTER-LICENSE LUCIDE-LICENSE "$app/"
 install -m 600 web/* "$app/web/"
 install -m 700 guard "$app/guard"
 ln -sfn "$app/guard" "$bin/orbit-guard"
@@ -24,6 +24,7 @@ RestartSec=4
 MemoryMax=256M
 MemorySwapMax=0
 NoNewPrivileges=true
+PrivateTmp=true
 UMask=0077
 UNIT
 cat > "$bin/orbit" <<'LAUNCH'

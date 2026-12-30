@@ -1,9 +1,12 @@
 """Local Orbit server. Only this Linux user's loopback clients can connect."""
 
+import http.client
 import json
 import os
 import re
+import secrets
 import sqlite3
+import subprocess
 import sys
 import threading
 import time
@@ -12,6 +15,7 @@ from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import artifacts
 import sources
 from sources import CONFIG
 
@@ -32,6 +36,8 @@ CACHE = {}
 SYNC = {}
 LOCK = threading.Lock()
 LOADING = set()
+LOCAL = artifacts.local_files(CONFIG)
+REMOTE = {}
 FILES = {"/" + f.name: f for f in (ROOT / "web").iterdir() if f.suffix[1:] in MIME}
 FILES["/"] = ROOT / "web/index.html"
 if CONFIG.get("screenshots"):
@@ -48,8 +54,12 @@ def usage():
 def load(name, fn):
     try:
         value = fn()
+        if name in GITHUB:
+            files = artifacts.index(value)
         json.dumps(value, allow_nan=False)
         with LOCK:
+            if name in GITHUB:
+                REMOTE[name] = files
             CACHE[name] = value
             SYNC[name] = {"attempt": time.time(), "at": time.time() * 1000}
     except (
@@ -59,7 +69,7 @@ def load(name, fn):
         KeyError,
         IndexError,
         TypeError,
-        sources.subprocess.SubprocessError,
+        subprocess.SubprocessError,
     ) as e:
         with LOCK:
             SYNC[name] = {**SYNC.get(name, {}), "error": type(e).__name__}
@@ -181,6 +191,7 @@ def state():
                 if k in CONFIG
             },
             "machine": sources.machine(),
+            "artifacts": [{"id": k, "name": v.name} for k, v in LOCAL.items()],
             "shots": [p for p in sorted(FILES) if p.startswith("/evidence/")],
         }
 
@@ -236,9 +247,87 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def artifact(self, key, mode):
+        try:
+            if "." in key:
+                path = artifacts.ROOT / key
+                ext = artifacts.extension(key)
+            elif key in LOCAL:
+                path = LOCAL[key]
+                ext = artifacts.extension(path.name)
+            else:
+                with LOCK:
+                    remote = next(
+                        (files[key] for files in REMOTE.values() if key in files), None
+                    )
+                if not remote:
+                    return self.send_error(404)
+                ext = artifacts.extension(remote[2])
+                path = artifacts.fetch(key, *remote)
+            if (
+                ext not in sources.MEDIA_TYPES
+                or not path.is_file()
+                or path.is_symlink()
+            ):
+                return self.send_error(404)
+            mime = sources.MEDIA_TYPES[ext]
+            if mode:
+                if mode == "video" and mime.startswith("video/"):
+                    path = artifacts.convert(path, mode, key.split(".")[0])
+                    mime = "video/webm"
+                elif mode == "pages" and ext == "pdf":
+                    return self.reply(artifacts.convert(path, mode))
+                elif (mode.startswith("page/") and ext == "pdf") or (
+                    mode == "image" and mime.startswith("image/")
+                ):
+                    return self.reply(artifacts.convert(path, mode), "image/jpeg")
+                else:
+                    return self.send_error(400)
+            with path.open("rb") as f:
+                size = os.fstat(f.fileno()).st_size
+                if not size or (mime == "text/plain" and size > 1024**2):
+                    return self.send_error(413)
+                header = self.headers.get("Range")
+                try:
+                    start, end = artifacts.byte_range(header, size)
+                except ValueError:
+                    self.send_response(416)
+                    self.send_header("Content-Range", f"bytes */{size}")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                self.send_response(206 if header else 200)
+                self.send_header("Content-Type", mime)
+                self.send_header("Content-Length", str(end - start + 1))
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header(
+                    "Content-Security-Policy", "default-src 'none'; sandbox"
+                )
+                self.send_header("Cache-Control", "private, no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                if header:
+                    self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+                self.end_headers()
+                self.connection.sendfile(f, offset=start, count=end - start + 1)
+        except (BrokenPipeError, ConnectionResetError):
+            self.close_connection = True
+        except (
+            ValueError,
+            OSError,
+            http.client.HTTPException,
+            subprocess.SubprocessError,
+        ):
+            self.send_error(502, "Cannot preview this artifact")
+
     def do_GET(self):
         if not self.allowed():
             return self.send_error(403)
+        match = re.fullmatch(
+            r"/artifact/([0-9a-f]{32}(?:\.[a-z0-9]+)?)(?:/(pages|page/[1-9][0-9]{0,5}|image|video))?",
+            self.path,
+        )
+        if match:
+            return self.artifact(*match.groups())
         if self.path in FILES:
             f = FILES[self.path]
             return self.reply(f.read_bytes(), MIME[f.suffix[1:]])
@@ -263,14 +352,23 @@ class Handler(BaseHTTPRequestHandler):
         self.send_error(404)
 
     def do_POST(self):
-        if (
-            not self.allowed()
-            or self.headers.get("Origin") != "http://" + HOST
-            or self.headers.get("Content-Type") != "application/json"
-        ):
+        if not self.allowed() or self.headers.get("Origin") != "http://" + HOST:
             return self.send_error(403)
         try:
             size = int(self.headers["Content-Length"])
+            match = re.fullmatch("/api/preview/([a-z0-9]+)", self.path)
+            if (
+                match
+                and match[1] in sources.MEDIA_TYPES
+                and self.headers.get("Content-Type") == "application/octet-stream"
+            ):
+                if not 0 < size <= artifacts.MAX_SIZE:
+                    return self.send_error(413)
+                key = secrets.token_hex(16) + "." + match[1]
+                artifacts.store(self.rfile, size, key)
+                return self.reply(key)
+            if self.headers.get("Content-Type") != "application/json":
+                return self.send_error(403)
             if not 0 < size <= 12 * 1024**2:
                 return self.send_error(413)
             payload = json.loads(self.rfile.read(size))

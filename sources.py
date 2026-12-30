@@ -9,6 +9,7 @@ import subprocess
 import urllib.request
 from contextlib import closing
 from pathlib import Path
+from urllib.parse import unquote
 
 HOME = Path.home()
 T3 = HOME / ".t3/userdata"
@@ -112,9 +113,54 @@ def projects():
     return {"projects": result, "prs": list(prs.values())}
 
 
+MEDIA_TYPES = {
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "gif": "image/gif",
+    "webp": "image/webp",
+    "avif": "image/avif",
+    "bmp": "image/bmp",
+    "tiff": "image/tiff",
+    "tif": "image/tiff",
+    "pdf": "application/pdf",
+    "md": "text/plain",
+    "markdown": "text/plain",
+    "txt": "text/plain",
+    "mp4": "video/mp4",
+    "m4v": "video/mp4",
+    "webm": "video/webm",
+    "mov": "video/quicktime",
+    "mkv": "video/x-matroska",
+    "avi": "video/x-msvideo",
+    "ogv": "video/ogg",
+}
+
+
+def repo_files(repo, body):
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
+        return []
+    pattern = (
+        rf"""https://github\.com/{re.escape(repo)}/(?:blob|raw)/([^\s)\]"'<>?#]+)"""
+    )
+    paths = {}
+    for part in re.findall(pattern, body or "", re.IGNORECASE):
+        path = unquote(part)
+        if (
+            Path(path).suffix[1:].lower() not in MEDIA_TYPES
+            or len(path) > 1024
+            or set(path.split("/")) & {"", ".", ".."}
+        ):
+            continue
+        if "/" not in path or "\\" in path or not path.isprintable():
+            continue
+        paths[path] = None
+    return list(paths)
+
+
 def github(profile=None):
     query = """{viewer{login pullRequests(first:40,orderBy:{field:UPDATED_AT,direction:DESC}){
-    nodes{title number url state isDraft updatedAt headRefName baseRefName bodyText
+    nodes{title number url state isDraft updatedAt headRefName baseRefName bodyText body
     repository{nameWithOwner} author{login} changedFiles additions deletions reviewDecision
     commits(last:1){nodes{commit{statusCheckRollup{state}}}}
     mergeCommit{deployments(first:1,orderBy:{field:CREATED_AT,direction:DESC}){nodes{environment latestStatus{state}}}}
@@ -149,6 +195,9 @@ def github(profile=None):
             {
                 "title": p["title"],
                 "preview": preview(p.get("bodyText")),
+                "artifact_paths": repo_files(
+                    p["repository"]["nameWithOwner"], p.get("body")
+                ),
                 "repo": p["repository"]["nameWithOwner"],
                 "profile": viewer["login"],
                 "author": (p["author"] or {}).get("login"),
