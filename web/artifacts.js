@@ -49,8 +49,8 @@ function artifactRow(f) {
   );
 }
 
-function attachments(prs) {
-  const files = repoArtifacts(prs);
+function attachments(prs, runs = relatedRuns(prs)) {
+  const files = [...runFiles(runs), ...repoArtifacts(prs)];
   return files.length
     ? '<h3 class="section-label">Artifacts ' +
         count(files.length) +
@@ -63,7 +63,11 @@ function attachments(prs) {
 function library() {
   return browse(
     "Artifacts",
-    [...(data.artifacts || []).map((f) => ({ ...f, source: "Local" })), ...repoArtifacts(prList)],
+    [
+      ...runFiles(data.submissions),
+      ...(data.artifacts || []).map((f) => ({ ...f, source: "Local" })),
+      ...repoArtifacts(prList),
+    ],
     artifactRow,
     {
       Type: fileType,

@@ -1267,9 +1267,14 @@ dialog .legend {
 
 .studio-tools {
   display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
   justify-content: space-between;
   align-items: start;
   gap: 8px;
+}
+.studio-tools .tags {
+  margin: 0;
 }
 .files {
   max-height: 220px;

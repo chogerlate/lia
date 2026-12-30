@@ -132,8 +132,12 @@ function prepare() {
       .filter((i) => ["experiment", "expense"].includes(i.kind) && i.amount)
       .map((i) => ({ ...i, agent: i.agent || "Experiment", amount: Number(i.amount) })),
   ];
+  data.submissions ??= [];
   alerts = [];
   const add = (...args) => alerts.push(args);
+  for (const run of data.submissions)
+    if (run.blocked)
+      add("submission:" + run.id, "bot", "rose", run.blocker, run.agent + " · " + run.project);
   for (const item of data.items) {
     if (["Blocked", "Pending", "Needs review", "Failed"].includes(item.status))
       add(
@@ -388,9 +392,11 @@ function attention(short = false) {
             ? "Machine Guardian"
             : a === "go:settings"
               ? "Connections"
-              : a.startsWith("edit:")
-                ? "Workspace"
-                : "Engineering",
+              : a.startsWith("submission:")
+                ? "Agent results"
+                : a.startsWith("edit:")
+                  ? "Workspace"
+                  : "Engineering",
       },
       "Area",
       "",
@@ -473,6 +479,9 @@ function home() {
   return (
     machinePanel() +
     '<div class="columns"><div class="stack">' +
+    (data.submissions.length
+      ? card("Agent results", data.submissions.slice(0, 3).map(runRow).join(""), more("report:Agent results"))
+      : "") +
     projectList(true) +
     card(
       "Pull requests " + count(prs.length),
@@ -676,6 +685,7 @@ function engineering() {
           Status: (x) => x.status,
           Project: (x) => x.project,
           Environment: (x) => x.deploy,
+          Source: (x) => x.agent || "Manual",
         },
         "Status",
         "",
@@ -751,7 +761,7 @@ function research() {
               pill("IoU " + (x.metrics.iou?.toFixed(3) ?? "N/A")),
             ),
       {
-        Source: (x) => (x.id ? "Logged" : "Local runs"),
+        Source: (x) => x.agent || (x.id ? "Logged" : "Local runs"),
         Status: (x) => x.status || "Recorded",
         Dataset: (x) => x.dataset,
       },
@@ -773,7 +783,7 @@ function decisions() {
         ? record(d)
         : `<details class="line"><summary>${esc(d.decision)}</summary><small>${esc(d.ts)} · ${esc(d.phase)}</small>${prose([d.why, d.evidence, d.result].join("\n\n"))}</details>`,
     {
-      Source: (d) => (d.id ? "Your decisions" : "Project decision log"),
+      Source: (d) => d.agent || (d.id ? "Your decisions" : "Project decision log"),
       Project: (d) => d.project || "Imported",
       Status: (d) => d.status || "Imported",
       Phase: (d) => d.phase || "Local",
@@ -874,9 +884,10 @@ function evidence(text) {
 function studio() {
   const bar =
     '<div class="studio-tools">' +
-    tabs(["Reports", "Artifacts"]) +
+    tabs(["Reports", "Artifacts", "Agent results"]) +
     action("open-file", icon("folder") + "Open file", "btn") +
     "</div>";
+  if (filter === "Agent results") return bar + agentRuns();
   if (filter === "Artifacts") return bar + library();
   return (
     bar +
@@ -1014,7 +1025,7 @@ async function edit(kind, x = {}) {
     decision: status(["Decided", "Pending", "Rejected", "Failed"]) + field("why", "Why", "area"),
     verification:
       field("deploy", "Deployment or environment") +
-      status(["Pending", "Verified", "Failed", "Blocked"]),
+      status(["Pending", "Verified", "Failed", "Blocked", "Reported"]),
     report:
       field("evidence", "Test evidence", "area") +
       field("next", "Recommendation") +
@@ -1050,6 +1061,7 @@ async function edit(kind, x = {}) {
     try {
       const record = Object.fromEntries(new FormData(form));
       delete record.files;
+      if (x.agent && kind !== "expense") record.agent = x.agent;
       if (x.id) Object.assign(record, { id: String(x.id), version: String(x.version) });
       if (kind === "report") {
         const files = Array.from(form.elements.files.files);
@@ -1128,6 +1140,7 @@ function search() {
   const list = [
     ...Object.entries(pages).map(([p, [n]]) => ["go:" + p, n, "Workspace"]),
     ...groups.flatMap(([n, ts], i) => ts.map((t) => ["group:" + i, t.title, n])),
+    ...data.submissions.map((r) => ["submission:" + r.id, r.summary, r.agent, r]),
     ...data.items.map((x) => ["edit:" + x.id, x.title, kinds[x.kind][0], x]),
     ...(data.research?.notebooks || []).map((n) => ["notebook:" + n, n, "Colab"]),
     ...(data.research?.datasets || []).map((n) => ["dataset:" + n, n, "Dataset"]),
@@ -1169,6 +1182,9 @@ function project(i) {
         ),
       )
       .join("") +
+      data.submissions
+        .filter((r) => r.project === name || (r.thread && threads.some((t) => t.link.endsWith("/" + r.thread))))
+        .map(runRow).join("") +
       records.map(record).join("") +
       pad(action("note:" + i, icon("plus") + "Log decision", "btn")),
   );
@@ -1217,6 +1233,7 @@ function pr(i) {
         "</div>",
     ) +
       attachments([p]) +
+      relatedRuns([p]).map(runRow).join("") +
       (issue ? '<h3 class="section-label">Linked Plane ticket</h3>' + ticketRow(issue) : "") +
       logs.map(record).join("") +
       pad(
@@ -1230,6 +1247,26 @@ async function handle(act) {
   const [a, b, c] = act.split(":"),
     x = data.items.find((x) => x.id === +b);
   switch (a) {
+    case "submission":
+      submission(data.submissions.find((r) => r.id === +b));
+      break;
+    case "draft":
+      await draftReport(data.submissions.find((r) => r.id === +b));
+      break;
+    case "resolve":
+      await api("resolve", { id: +b });
+      modal.close();
+      await sync();
+      break;
+    case "older": {
+      const results = await api("runs/" + data.older);
+      const seen = new Set(data.submissions.map((r) => r.id));
+      data.submissions.push(...results.submissions.filter((r) => !seen.has(r.id)));
+      data.older = results.older;
+      data.expandedHistory = true;
+      render();
+      break;
+    }
     case "open-file":
       picker.click();
       break;
@@ -1270,6 +1307,8 @@ async function handle(act) {
       break;
     case "ticket": {
       const t = data.plane.find((x) => x.ticket === b);
+      const linked = prList.filter((p) => p.ticket === b);
+      const runs = relatedRuns(linked, b);
       show(
         b,
         pad(
@@ -1289,14 +1328,10 @@ async function handle(act) {
             "</small></div><br>" +
             ticketLink(b),
         ) +
-          attachments(prList.filter((p) => p.ticket === b)) +
-          (prList.some((p) => p.ticket === b)
-            ? '<h3 class="section-label">Linked pull requests</h3>'
-            : "") +
-          prList
-            .filter((p) => p.ticket === b)
-            .map((p) => prRow(p))
-            .join("") +
+          attachments(linked, runs) +
+          runs.map(runRow).join("") +
+          (linked.length ? '<h3 class="section-label">Linked pull requests</h3>' : "") +
+          linked.map((p) => prRow(p)).join("") +
           items("verification")
             .filter((x) => x.project === b)
             .map(record)
@@ -1472,6 +1507,7 @@ setInterval(() => {
   if (
     !document.hidden &&
     !reportId &&
+    !(page === "report" && data?.expandedHistory) &&
     !modal.open &&
     !viewer.open &&
     !$("details.line[open]") &&

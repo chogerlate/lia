@@ -206,14 +206,27 @@ def submit(data, payload, *, confined=False):
             tmp.unlink(missing_ok=True)
 
 
-def recent(db):
-    rows = db.execute("""SELECT id,created,data,blocked FROM submissions
-        WHERE id IN (SELECT id FROM (SELECT id FROM submissions ORDER BY id DESC LIMIT 100) UNION SELECT id FROM submissions WHERE blocked=1)
-        ORDER BY id DESC""")
-    return [
-        dict(json.loads(raw), id=key, created=created * 1000, blocked=bool(blocked))
-        for key, created, raw, blocked in rows
-    ]
+def history(db, before=None):
+    rows = db.execute(
+        "SELECT id,created,data,blocked FROM submissions WHERE id<? ORDER BY id DESC LIMIT 101",
+        (before or 2**63 - 1,),
+    ).fetchall()
+    older = rows[99][0] if len(rows) > 100 else None
+    rows = rows[:100]
+    if not before and older:
+        rows.extend(
+            db.execute(
+                "SELECT id,created,data,blocked FROM submissions WHERE blocked=1 AND id<? ORDER BY id DESC",
+                (older,),
+            )
+        )
+    return {
+        "submissions": [
+            dict(json.loads(raw), id=key, created=created * 1000, blocked=bool(blocked))
+            for key, created, raw, blocked in rows
+        ],
+        "older": older,
+    }
 
 
 def main():

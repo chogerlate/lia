@@ -47,7 +47,7 @@ class Intake(unittest.TestCase):
         self.assertEqual(len(set(ids)), 1)
         self.file.unlink()
         with closing(orbit.database()) as db:
-            (run,) = agents.recent(db)
+            (run,) = agents.history(db)["submissions"]
             records = [json.loads(d) for (d,) in db.execute("SELECT data FROM items")]
         self.assertTrue(run["blocked"])
         self.assertEqual(run["thread"], "test-thread")
@@ -75,7 +75,7 @@ class Intake(unittest.TestCase):
             with self.assertRaises(ValueError):
                 agents.submit(self.data, self.payload | bad)
         with closing(orbit.database()) as db:
-            self.assertEqual(agents.recent(db), [])
+            self.assertEqual(agents.history(db)["submissions"], [])
             self.assertEqual(db.execute("SELECT count(*) FROM items").fetchone()[0], 0)
         self.assertEqual(list((self.data / "evidence").iterdir()), [])
 
@@ -88,7 +88,7 @@ class Intake(unittest.TestCase):
         )
         self.assertEqual(result.stdout, "Saved 1\n")
         with closing(orbit.database()) as db:
-            self.assertEqual(agents.recent(db)[0]["summary"], "Done")
+            self.assertEqual(agents.history(db)["submissions"][0]["summary"], "Done")
 
     def test_stdio(self):
         messages = [
@@ -145,4 +145,17 @@ class Intake(unittest.TestCase):
         self.assertTrue(result[4]["isError"])
         self.assertEqual(result[5], {})
         with closing(orbit.database()) as db:
-            self.assertEqual(len(agents.recent(db)), 1)
+            self.assertEqual(len(agents.history(db)["submissions"]), 1)
+
+    def test_history_keeps_open_blockers(self):
+        with closing(orbit.database()) as db, db:
+            db.executemany(
+                "INSERT INTO submissions(fingerprint,created,data,blocked) VALUES(?,0,'{}',?)",
+                [(str(i), int(i == 0)) for i in range(103)],
+            )
+            latest = agents.history(db)
+            self.assertEqual(latest["older"], 4)
+            self.assertEqual(latest["submissions"][-1]["id"], 1)
+            older = agents.history(db, latest["older"])
+            self.assertIsNone(older["older"])
+            self.assertEqual([r["id"] for r in older["submissions"]], [3, 2, 1])

@@ -167,7 +167,7 @@ def save(item):
 def state():
     refresh()
     with closing(database()) as db:
-        submissions = agents.recent(db)
+        history = agents.history(db)
         rows = [
             {**json.loads(data), "id": key, "version": version}
             for key, data, version in db.execute(
@@ -181,7 +181,7 @@ def state():
             "sync": SYNC.copy(),
             "loading": list(LOADING),
             "items": rows,
-            "submissions": submissions,
+            **history,
             "profile": {
                 k: CONFIG[k]
                 for k in (
@@ -338,6 +338,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path in FILES:
             f = FILES[self.path]
             return self.reply(f.read_bytes(), MIME[f.suffix[1:]])
+        if match := re.fullmatch("/api/runs/([1-9][0-9]{0,17})", self.path):
+            with closing(database()) as db:
+                return self.reply(agents.history(db, int(match[1])))
         if self.path == "/api/state":
             return self.reply(state())
         if self.path == "/api/machine":
